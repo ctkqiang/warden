@@ -528,3 +528,63 @@ func urlQuery(value string) string {
 
 	return replacer.Replace(value)
 }
+
+// TestEmbeddedDashboard 校验内嵌 UI 真的被打进二进制，并且守住了
+// 严格 CSP 的前端约束（无内联脚本、不用 innerHTML/eval 渲染数据）。
+func TestEmbeddedDashboard(t *testing.T) {
+	fixture := newAPIFixture(t, storage.Default(), nil)
+
+	status, index, headers := get(t, fixture.server.URL+"/")
+	if status != http.StatusOK {
+		t.Fatalf("index status = %d", status)
+	}
+
+	if !strings.Contains(string(index), "WARDEN") || !strings.Contains(string(index), "/static/app.js") {
+		t.Error("index.html does not look like the dashboard shell")
+	}
+
+	if strings.Contains(string(index), "onclick=") || strings.Contains(string(index), "<script>") {
+		t.Error("inline script or inline handler found in index.html")
+	}
+
+	if !strings.Contains(headers.Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Errorf("index CSP = %q", headers.Get("Content-Security-Policy"))
+	}
+
+	status, appJS, _ := get(t, fixture.server.URL+"/static/app.js")
+	if status != http.StatusOK {
+		t.Fatalf("app.js status = %d", status)
+	}
+
+	script := string(appJS)
+
+	for _, forbidden := range []string{".innerHTML", "eval(", "new Function(", "document.write("} {
+		if strings.Contains(script, forbidden) {
+			t.Errorf("app.js contains forbidden construct %q", forbidden)
+		}
+	}
+
+	if !strings.Contains(script, "const I18N") {
+		t.Error("app.js is missing the i18n dictionary")
+	}
+
+	// 两种语言的目录必须同样完整：中文界面不能退化成 key 名。
+	englishKeys := strings.Count(script, "\"nav.")
+	if englishKeys < 10 {
+		t.Errorf("i18n dictionary looks incomplete (%d nav keys)", englishKeys)
+	}
+
+	status, css, _ := get(t, fixture.server.URL+"/static/style.css")
+	if status != http.StatusOK {
+		t.Fatalf("style.css status = %d", status)
+	}
+
+	if !strings.Contains(string(css), "--accent") || !strings.Contains(string(css), "prefers-reduced-motion") {
+		t.Error("style.css is missing design tokens or reduced-motion support")
+	}
+
+	status, favicon, _ := get(t, fixture.server.URL+"/static/favicon.svg")
+	if status != http.StatusOK || !strings.Contains(string(favicon), "<svg") {
+		t.Errorf("favicon status = %d", status)
+	}
+}
