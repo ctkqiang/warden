@@ -1,0 +1,4 @@
+# ThreatFox recent IOCs (test fixture)
+# first_seen,ioc_id,ioc_value,ioc_type,threat_type,fk_malware,malware_alias,malware_printable,last_seen,confidence_level,reporter,tags
+"2026-12-01 10:00:00","1","http://c2.example/beacon","url","botnet_cc","1","AsyncRAT","AsyncRAT","2026-12-01 11:00:00",90,"tester","rat"
+"2026-12-02 10:00:00","2","45.33.12.9:8443","ip:port","botnet_cc","2","QakBot","QakBot","2026-12-02 11:00:00",80,"tester","qakbot"

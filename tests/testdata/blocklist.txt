@@ -1,0 +1,4 @@
+# Blocklist.de attacking IPs (test fixture)
+47.98.12.11
+47.98.12.12
+185.220.101.5

@@ -1,0 +1,3 @@
+# OpenPhish community feed (test fixture)
+http://phish-one.example/login/verify
+https://phish-two.example/account/update

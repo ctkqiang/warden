@@ -1,0 +1,5 @@
+# Title: Malicious Domains Blocklist (test fixture)
+0.0.0.0 phishing.example
+0.0.0.0 ads.evil.example
+127.0.0.1 localhost
+::1 ip6-localhost
