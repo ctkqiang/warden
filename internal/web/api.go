@@ -1,14 +1,9 @@
 package web
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha1"
-	"encoding/csv"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"runtime"
 	"strconv"
 	"strings"
@@ -17,6 +12,7 @@ import (
 	"github.com/ctkqiang/warden/internal/collector"
 	"github.com/ctkqiang/warden/internal/constants"
 	"github.com/ctkqiang/warden/internal/db"
+	"github.com/ctkqiang/warden/internal/exporter"
 	"github.com/ctkqiang/warden/internal/model"
 	"github.com/ctkqiang/warden/internal/version"
 )
@@ -351,216 +347,49 @@ func (s *Server) handleExport(writer http.ResponseWriter, request *http.Request)
 
 	records, err := s.store.List(ctx, filter)
 	if err != nil {
-		s.writeError(writer, request, http.StatusInternalServerError, "web.err.export_failed", "web.err.export_failed")
+		s.writeError(writer, request, http.StatusInternalServerError, "export_failed", "web.err.export_failed")
 
 		return
 	}
 
 	filename := fmt.Sprintf("warden-export-%s", time.Now().UTC().Format("20060102-150405"))
 
+	var (
+		payload     []byte
+		contentType string
+		extension   string
+	)
+
 	switch format {
 	case "json":
-		payload := struct {
-			GeneratedAt string      `json:"generated_at"`
-			Count       int         `json:"count"`
-			IOCs        []model.IOC `json:"iocs"`
-		}{
-			GeneratedAt: time.Now().UTC().Format(time.RFC3339),
-			Count:       len(records),
-			IOCs:        records,
-		}
-
-		s.download(writer, filename+".json", "application/json; charset=utf-8", mustIndent(payload))
+		payload, err = exporter.JSON(records)
+		contentType = "application/json; charset=utf-8"
+		extension = ".json"
 	case "csv":
-		s.download(writer, filename+".csv", "text/csv; charset=utf-8", encodeCSV(records))
+		payload = exporter.CSV(records)
+		contentType = "text/csv; charset=utf-8"
+		extension = ".csv"
 	case "stix2":
-		s.download(writer, filename+".stix.json", "application/stix+json;version=2.1", mustIndent(buildSTIXBundle(records)))
+		payload, err = exporter.STIX(records)
+		contentType = "application/stix+json;version=2.1"
+		extension = ".stix.json"
 	default:
 		s.writeError(writer, request, http.StatusBadRequest, "invalid_query", "web.err.export_failed")
-	}
-}
 
-// download 输出附件响应。
-func (s *Server) download(writer http.ResponseWriter, filename string, contentType string, payload []byte) {
+		return
+	}
+
+	if err != nil {
+		s.writeError(writer, request, http.StatusInternalServerError, "export_failed", "web.err.export_failed")
+
+		return
+	}
+
 	writer.Header().Set("Content-Type", contentType)
-	writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename+extension))
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(payload)
-}
-
-// encodeCSV 生成 CSV 导出。
-func encodeCSV(records []model.IOC) []byte {
-	buffer := &bytes.Buffer{}
-	writer := csv.NewWriter(buffer)
-
-	_ = writer.Write([]string{
-		"type", "value", "root_domain", "ip_prefix_24", "url_path", "malware_family",
-		"sources", "source_count", "seen_count", "confidence", "first_seen", "last_seen",
-	})
-
-	rows := make([][]string, 0, len(records))
-
-	for _, record := range records {
-		rows = append(rows, []string{
-			record.Type,
-			record.Value,
-			record.RootDomain,
-			record.IPPrefix24,
-			record.URLPath,
-			record.MalwareFamily,
-			strings.Join(record.Sources, ";"),
-			strconv.Itoa(record.SourceCount),
-			strconv.Itoa(record.SeenCount),
-			strconv.Itoa(record.Confidence),
-			record.FirstSeen.UTC().Format(time.RFC3339),
-			record.LastSeen.UTC().Format(time.RFC3339),
-		})
-	}
-
-	_ = writer.WriteAll(rows)
-	writer.Flush()
-
-	return buffer.Bytes()
-}
-
-// mustIndent 把结构体编码为带缩进的 JSON；失败时返回空对象。
-func mustIndent(payload any) []byte {
-	encoded, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return []byte("{}")
-	}
-
-	return encoded
-}
-
-// buildSTIXBundle 生成 STIX 2.1 指标包。
-//
-// 只输出 indicator 对象：Warden 的本地库没有完整的 STIX 关系图，
-// 伪造 relationship/observed-data 反而会让下游 SIEM 误判。
-func buildSTIXBundle(records []model.IOC) map[string]any {
-	objects := make([]map[string]any, 0, len(records))
-
-	for _, record := range records {
-		pattern := stixPattern(record)
-		if pattern == "" {
-			continue
-		}
-
-		created := record.FirstSeen.UTC()
-		if created.IsZero() {
-			created = time.Now().UTC()
-		}
-
-		modified := record.LastSeen.UTC()
-		if modified.IsZero() {
-			modified = created
-		}
-
-		object := map[string]any{
-			"type":                  "indicator",
-			"spec_version":          "2.1",
-			"id":                    "indicator--" + deterministicUUID(record.Type+"|"+record.Value),
-			"created":               created.Format(time.RFC3339),
-			"modified":              modified.Format(time.RFC3339),
-			"valid_from":            created.Format(time.RFC3339),
-			"pattern":               pattern,
-			"pattern_type":          "stix",
-			"name":                  record.Value,
-			"confidence":            record.Confidence,
-			"labels":                stixLabels(record),
-			"x_warden_sources":      record.Sources,
-			"x_warden_source_count": record.SourceCount,
-		}
-
-		if record.MalwareFamily != "" {
-			object["description"] = "malware family: " + record.MalwareFamily
-		}
-
-		objects = append(objects, object)
-	}
-
-	return map[string]any{
-		"type":         "bundle",
-		"id":           "bundle--" + deterministicUUID("bundle|"+time.Now().UTC().Format(time.RFC3339Nano)),
-		"spec_version": "2.1",
-		"objects":      objects,
-	}
-}
-
-// stixLabels 生成 STIX labels。
-func stixLabels(record model.IOC) []string {
-	labels := []string{"warden", string(record.Type)}
-
-	if record.MalwareFamily != "" {
-		labels = append(labels, record.MalwareFamily)
-	}
-
-	return labels
-}
-
-// stixPattern 把 IOC 映射成 STIX pattern；无法映射时返回空串。
-func stixPattern(record model.IOC) string {
-	value := escapeSTIX(record.Value)
-
-	switch model.IOType(record.Type) {
-	case model.TypeURL:
-		return fmt.Sprintf("[url:value = '%s']", value)
-	case model.TypeDomain:
-		return fmt.Sprintf("[domain-name:value = '%s']", value)
-	case model.TypeIP:
-		ipValue := value
-		if host, _, err := netSplitHostPort(ipValue); err == nil {
-			ipValue = host
-		}
-
-		if strings.Contains(ipValue, ":") {
-			return fmt.Sprintf("[ipv6-addr:value = '%s']", ipValue)
-		}
-
-		return fmt.Sprintf("[ipv4-addr:value = '%s']", ipValue)
-	case model.TypeHash:
-		switch len(record.Value) {
-		case 32:
-			return fmt.Sprintf("[file:hashes.MD5 = '%s']", escapeSTIX(strings.ToUpper(record.Value)))
-		case 40:
-			return fmt.Sprintf("[file:hashes.'SHA-1' = '%s']", escapeSTIX(strings.ToUpper(record.Value)))
-		case 64:
-			return fmt.Sprintf("[file:hashes.'SHA-256' = '%s']", escapeSTIX(strings.ToUpper(record.Value)))
-		default:
-			return ""
-		}
-	case model.TypeCVE:
-		return fmt.Sprintf("[vulnerability:name = '%s']", value)
-	default:
-		return ""
-	}
-}
-
-// escapeSTIX 转义 STIX pattern 里的单引号。
-func escapeSTIX(value string) string {
-	return strings.ReplaceAll(value, `'`, `\'`)
-}
-
-// deterministicUUID 生成稳定的 UUIDv5 风格标识：同一个指标导出多次 id 不变，
-// 下游按 id 去重时不会因为每次导出生成新 UUID 而重复建单。
-func deterministicUUID(seed string) string {
-	sum := sha1.Sum([]byte("warden|" + seed))
-	bytes := sum[:16]
-	bytes[6] = (bytes[6] & 0x0f) | 0x50
-	bytes[8] = (bytes[8] & 0x3f) | 0x80
-
-	return fmt.Sprintf("%x-%x-%x-%x-%x", bytes[0:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:16])
-}
-
-// netSplitHostPort 是 net.SplitHostPort 的薄包装，便于在 pattern 生成里复用。
-func netSplitHostPort(value string) (string, string, error) {
-	index := strings.LastIndex(value, ":")
-	if index <= 0 {
-		return value, "", fmt.Errorf("no port")
-	}
-
-	return strings.Trim(value[:index], "[]"), value[index+1:], nil
 }
 
 // parseIntQuery 读取整数查询参数并夹紧到区间。
@@ -615,6 +444,3 @@ func defaultString(value string, fallback string) string {
 
 	return value
 }
-
-// ensure url import is used by future query helpers.
-var _ = url.PathEscape

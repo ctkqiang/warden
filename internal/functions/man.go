@@ -99,7 +99,7 @@ func printManIndex(lang i18n.Lang) {
 		return
 	}
 
-	utilities.Heading(tr("man.title"), tr("man.lang")+": "+string(lang))
+	utilities.Heading(tr("man.title"), string(lang))
 
 	rows := make([]struct {
 		Name    string
