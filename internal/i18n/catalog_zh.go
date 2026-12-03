@@ -353,7 +353,11 @@ var catalogZH = map[string]string{
 	"man.lang":          "手册语言",
 	"man.not_localized": "该页面仅有英文版",
 
-	// ---------- REST / Web 消息 ----------
+		"db.prune.ask":      "删除最近 %d 天未再出现的指标？",
+	"db.schema":         "结构版本",
+	"db.backup.default": "默认备份路径",
+
+// ---------- REST / Web 消息 ----------
 	"web.err.bad_request":   "请求参数无效",
 	"web.err.method":        "不支持的请求方法",
 	"web.err.unauthorized":  "未授权：缺少或无效的 API 令牌",
