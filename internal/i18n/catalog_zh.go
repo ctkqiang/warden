@@ -69,6 +69,9 @@ var catalogZH = map[string]string{
 	"label.upgrade":       "升级",
 	"label.provider":      "提供方",
 	"label.target":        "目标",
+	"label.dashboard":     "控制台",
+	"label.sync_interval": "同步间隔",
+	"label.auth":          "访问控制",
 	"label.region_cn":     "中国大陆",
 	"label.region_global": "全球",
 
@@ -318,6 +321,7 @@ var catalogZH = map[string]string{
 	"doctor.network_off": "已跳过网络检查（--offline）",
 
 	// ---------- serve ----------
+	"serve.dashboard": "控制台",
 	"serve.starting":  "正在启动 %s %s",
 	"serve.ready":     "控制台已就绪：%s",
 	"serve.api":       "REST API：%s",
