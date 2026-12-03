@@ -1,0 +1,7 @@
+# 统一换行，避免 Windows 贡献者把 CRLF 带进 Go 源码与 Markdown。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.gz binary

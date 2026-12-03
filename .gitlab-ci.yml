@@ -1,0 +1,40 @@
+image: golang:1.23
+
+stages:
+  - test
+  - build
+
+variables:
+  GOFLAGS: "-trimpath"
+  CGO_ENABLED: "0"
+  WARDEN_HOME: "$CI_PROJECT_DIR/.warden-ci"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .cache/go-build/
+    - .cache/gomod/
+
+before_script:
+  - export GOPATH="$CI_PROJECT_DIR/.cache/gomod"
+  - export GOCACHE="$CI_PROJECT_DIR/.cache/go-build"
+  - go version
+
+test:
+  stage: test
+  script:
+    - files=$(gofmt -l .); if [ -n "$files" ]; then echo "$files"; exit 1; fi
+    - go vet ./...
+    - go test -race -count=1 ./...
+    - go build -ldflags "-s -w" -o warden ./cmd/warden
+    - WARDEN_HOME=$(mktemp -d) ./warden doctor --offline --json
+
+build:
+  stage: build
+  script:
+    - make cross-build
+    - make release-checksums
+  artifacts:
+    paths:
+      - build/
+    expire_in: 1 week

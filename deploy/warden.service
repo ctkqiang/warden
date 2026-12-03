@@ -1,0 +1,39 @@
+[Unit]
+Description=Warden IOC workbench (local blue-team threat intelligence)
+Documentation=https://github.com/ctkqiang/warden
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=warden
+Group=warden
+Environment=WARDEN_HOME=/var/lib/warden
+Environment=WARDEN_LISTEN=127.0.0.1:8080
+Environment=WARDEN_LANG=auto
+ExecStart=/usr/local/bin/warden serve
+Restart=on-failure
+RestartSec=5s
+StateDirectory=warden
+StateDirectoryMode=0750
+
+# 加固：进程只写自己的数据目录，其余文件系统只读。
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/warden
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
