@@ -78,6 +78,18 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 
+	// SQLite 按 umask 建文件（常见 0644），情报库不该被同机其他用户读到；
+	// 显式收紧权限，并顺带处理迁移时已经生成的 WAL/SHM 边车。
+	if err := os.Chmod(absolute, constants.FILE_PERMISSION); err != nil {
+		return nil, err
+	}
+
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if _, statErr := os.Stat(absolute + suffix); statErr == nil {
+			_ = os.Chmod(absolute+suffix, constants.FILE_PERMISSION)
+		}
+	}
+
 	return store, nil
 }
 
@@ -182,4 +194,16 @@ func (s *Store) IntegrityCheck(ctx context.Context) (string, error) {
 	}
 
 	return strings.TrimSpace(result), nil
+}
+
+// JournalMode 返回当前日志模式（wal / delete / memory...）。
+// doctor 用它确认 WAL 真的生效，而不是「配置写了但没打开」。
+func (s *Store) JournalMode(ctx context.Context) (string, error) {
+	var mode string
+
+	if err := s.db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&mode); err != nil {
+		return "", err
+	}
+
+	return strings.ToLower(strings.TrimSpace(mode)), nil
 }

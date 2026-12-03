@@ -21,12 +21,15 @@ type Entry struct {
 }
 
 // baseDir 把语言映射到嵌入目录；未知语言回落英文。
+//
+// 不带尾斜杠：fs.ReadDir 要求路径通过 fs.ValidPath，结尾的 "/" 会让它
+// 返回错误，表现为「man <page> 能读、man --list 却是空」这种诡异现象。
 func baseDir(lang string) string {
 	if lang == "zh-CN" {
-		return "pages/zh-CN/"
+		return "pages/zh-CN"
 	}
 
-	return "pages/en/"
+	return "pages/en"
 }
 
 // Page 返回指定语言的手册页正文。
@@ -39,7 +42,7 @@ func Page(lang string, name string) (content string, ok bool, localized bool) {
 		return "", false, false
 	}
 
-	raw, err := pages.ReadFile(baseDir(lang) + name + ".md")
+	raw, err := pages.ReadFile(baseDir(lang) + "/" + name + ".md")
 	if err == nil {
 		return strings.TrimSpace(string(raw)), true, true
 	}
@@ -48,7 +51,7 @@ func Page(lang string, name string) (content string, ok bool, localized bool) {
 		return "", false, false
 	}
 
-	raw, err = pages.ReadFile(baseDir("en") + name + ".md")
+	raw, err = pages.ReadFile(baseDir("en") + "/" + name + ".md")
 	if err != nil {
 		return "", false, false
 	}
