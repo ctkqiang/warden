@@ -1,0 +1,4 @@
+# URLhaus recent malicious URLs (test fixture)
+# id,dateadded,url,url_status,last_online,threat,tags,urlhaus_link,reporter
+"1","2026-12-01 10:00:00","http://evil.example/gate.php","online","2026-12-01 12:00:00","malware_download","elf,mozi","https://urlhaus.abuse.ch/url/1/","tester"
+"2","2026-12-02 09:00:00","http://bad.example/payload.bin","offline","2026-12-02 10:00:00","malware_download","exe","https://urlhaus.abuse.ch/url/2/","tester"
