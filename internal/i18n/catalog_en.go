@@ -352,7 +352,11 @@ var catalogEN = map[string]string{
 	"man.lang":          "Manual language",
 	"man.not_localized": "this page is only available in English",
 
-	// ---------- REST / Web messages ----------
+		"db.prune.ask":      "Delete indicators last seen more than %d days ago?",
+	"db.schema":         "Schema version",
+	"db.backup.default": "default backup path",
+
+// ---------- REST / Web messages ----------
 	"web.err.bad_request":   "invalid request parameters",
 	"web.err.method":        "method not allowed",
 	"web.err.unauthorized":  "unauthorized: missing or invalid API token",
