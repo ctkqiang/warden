@@ -1,0 +1,31 @@
+# 构建产物
+/build/
+/dist/
+/bin/
+*.exe
+*.test
+
+# 本地情报库与备份（体积大、含运行时数据，绝不入库）
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+/backups/
+
+# 工作台临时区（编排期使用，不进入历史）
+/.staging/
+
+# 覆盖率与性能产物
+coverage.out
+coverage.html
+*.prof
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# 本地环境覆盖
+.env
+.env.local
