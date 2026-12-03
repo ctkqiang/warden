@@ -45,3 +45,9 @@ func ParseLevel(level string) slog.Level {
 		return constants.LevelInfo
 	}
 }
+
+// Logger 返回进程级 slog。InitLogger 之后它就是带级别/格式配置的实例；
+// 未初始化时是 slog 默认 logger（stderr 文本），不会返回 nil。
+func Logger() *slog.Logger {
+	return slog.Default()
+}

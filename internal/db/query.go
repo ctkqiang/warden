@@ -140,8 +140,9 @@ func (s *Store) Search(ctx context.Context, query string, limit int, offset int)
 	return records, total, err
 }
 
-// List 按 Filter 返回指标（导出与 /api/iocs 使用）。
-func (s *Store) List(ctx context.Context, filter Filter) ([]model.IOC, error) {
+// buildFilter 把 Filter 编译成 WHERE 子句与参数；List 与 CountFiltered 共用，
+// 保证「列表有多少条」与「实际返回多少条」用的是同一套条件。
+func buildFilter(filter Filter) (string, []any) {
 	conditions := make([]string, 0, 3)
 	arguments := make([]any, 0, 4)
 
@@ -165,6 +166,24 @@ func (s *Store) List(ctx context.Context, filter Filter) ([]model.IOC, error) {
 	if len(conditions) > 0 {
 		where = "WHERE " + strings.Join(conditions, " AND ")
 	}
+
+	return where, arguments
+}
+
+// CountFiltered 返回符合过滤条件的行数（分页与导出用）。
+func (s *Store) CountFiltered(ctx context.Context, filter Filter) (int, error) {
+	where, arguments := buildFilter(filter)
+
+	var total int
+
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM iocs `+where, arguments...).Scan(&total)
+
+	return total, err
+}
+
+// List 按 Filter 返回指标（导出与 /api/iocs 使用）。
+func (s *Store) List(ctx context.Context, filter Filter) ([]model.IOC, error) {
+	where, arguments := buildFilter(filter)
 
 	limit := filter.Limit
 	if limit <= 0 || limit > 5000 {

@@ -1,0 +1,5 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #0b0f16; color: #e5e7eb; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+.placeholder { max-width: 40rem; margin: 20vh auto; padding: 2rem; border: 1px solid #1f2937; border-radius: 12px; background: #111827; }
+h1 { color: #22d3ee; letter-spacing: .3em; font-weight: 600; }
+a { color: #22d3ee; }

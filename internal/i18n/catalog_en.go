@@ -68,6 +68,9 @@ var catalogEN = map[string]string{
 	"label.upgrade":       "Upgrade",
 	"label.provider":      "Provider",
 	"label.target":        "Target",
+	"label.dashboard":     "Dashboard",
+	"label.sync_interval": "Sync interval",
+	"label.auth":          "Authentication",
 	"label.region_cn":     "Mainland China",
 	"label.region_global": "Global",
 
@@ -317,6 +320,7 @@ var catalogEN = map[string]string{
 	"doctor.network_off": "network checks disabled (--offline)",
 
 	// ---------- serve ----------
+	"serve.dashboard": "Dashboard",
 	"serve.starting":  "starting %s %s",
 	"serve.ready":     "dashboard ready at %s",
 	"serve.api":       "REST API on %s",
