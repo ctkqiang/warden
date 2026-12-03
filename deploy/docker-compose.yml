@@ -1,0 +1,29 @@
+services:
+  warden:
+    image: ghcr.io/ctkqiang/warden:latest
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: warden
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # 必填：非回环监听需要令牌，未设置时容器会快速失败并给出提示。
+      WARDEN_TOKEN: ${WARDEN_TOKEN:?set WARDEN_TOKEN in .env}
+      WARDEN_HOME: /data
+      WARDEN_REGION: ${WARDEN_REGION:-global}
+      WARDEN_LANG: ${WARDEN_LANG:-auto}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - warden-data:/data
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+
+volumes:
+  warden-data:
