@@ -42,8 +42,16 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      - name: go test
+      # Windows 的 race detector 需要外部 C 工具链；在 GitHub 的 Windows 镜像上
+      # 不稳定，所以 Windows 跑普通测试，Linux/macOS 跑 -race。GitLab CI 与本地
+      # make check 仍然覆盖 race。
+      - name: go test (race)
+        if: runner.os != 'Windows'
         run: go test -race -count=1 ./...
+
+      - name: go test (Windows)
+        if: runner.os == 'Windows'
+        run: go test -count=1 ./...
 
       - name: build
         run: go build -trimpath -ldflags "-s -w" -o warden${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/warden
