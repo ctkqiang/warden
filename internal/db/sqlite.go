@@ -8,15 +8,16 @@ package db
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	_ "embed"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
-	_ "modernc.org/sqlite"
+	sqlite "modernc.org/sqlite"
 
 	"github.com/ctkqiang/warden/internal/constants"
 )
@@ -49,9 +50,13 @@ func Open(path string) (*Store, error) {
 		}
 	}
 
-	dsn := buildDSN(absolute)
+	registerPragmas()
 
-	handle, err := sql.Open("sqlite", dsn)
+	// 刻意用纯文件路径而不是 file: URI：
+	//   - Windows 的盘符路径在 URI 里要写成 file:///C:/...，稍有偏差驱动就会
+	//     把查询串当文件名的一部分，表现为 "SQL logic error: out of memory"；
+	//   - 纯路径在所有平台上语义一致，参数化的 pragma 交给连接钩子处理。
+	handle, err := sql.Open("sqlite", absolute)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +72,7 @@ func Open(path string) (*Store, error) {
 	if err := handle.PingContext(ctx); err != nil {
 		_ = handle.Close()
 
-		return nil, err
+		return nil, fmt.Errorf("ping %s: %w", absolute, err)
 	}
 
 	store := &Store{path: absolute, db: handle}
@@ -75,7 +80,7 @@ func Open(path string) (*Store, error) {
 	if err := store.Migrate(ctx); err != nil {
 		_ = handle.Close()
 
-		return nil, err
+		return nil, fmt.Errorf("migrate %s: %w", absolute, err)
 	}
 
 	// SQLite 按 umask 建文件（常见 0644），情报库不该被同机其他用户读到；
@@ -91,21 +96,6 @@ func Open(path string) (*Store, error) {
 	}
 
 	return store, nil
-}
-
-// buildDSN 生成 modernc/sqlite 的连接串（file: URI + pragma 参数）。
-func buildDSN(absolute string) string {
-	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute)}
-
-	query := uri.Query()
-	// 每个 _pragma 都是一个独立参数；url.Values 会正确重复编码。
-	query.Add("_pragma", "journal_mode(WAL)")
-	query.Add("_pragma", "synchronous(NORMAL)")
-	query.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", constants.SQLiteBusyTimeoutMS))
-	query.Add("_pragma", "foreign_keys(ON)")
-	uri.RawQuery = query.Encode()
-
-	return uri.String()
 }
 
 // Migrate 执行幂等结构脚本，并把结构版本写进 meta。
@@ -206,4 +196,34 @@ func (s *Store) JournalMode(ctx context.Context) (string, error) {
 	}
 
 	return strings.ToLower(strings.TrimSpace(mode)), nil
+}
+
+// pragmaOnce 保证连接钩子只注册一次（package 级 driver 是全局的）。
+var pragmaOnce sync.Once
+
+// registerPragmas 为每个新连接设置 PRAGMA。
+//
+// 为什么必须用连接钩子而不是只执行一次：database/sql 是连接池，
+// 每次新建物理连接都会继承 SQLite 的默认值；只在新连接上设一次，
+// 后续连接就丢了 busy_timeout，表现为偶发 SQLITE_BUSY。
+// 另外先设 busy_timeout 再切 WAL，避免切日志模式时恰好撞上写事务。
+func registerPragmas() {
+	pragmaOnce.Do(func() {
+		sqlite.RegisterConnectionHook(func(conn sqlite.ExecQuerierContext, _ string) error {
+			pragmas := []string{
+				fmt.Sprintf("PRAGMA busy_timeout = %d", constants.SQLiteBusyTimeoutMS),
+				"PRAGMA synchronous = NORMAL",
+				"PRAGMA foreign_keys = ON",
+				"PRAGMA journal_mode = WAL",
+			}
+
+			for _, pragma := range pragmas {
+				if _, err := conn.ExecContext(context.Background(), pragma, []driver.NamedValue{}); err != nil {
+					return fmt.Errorf("%s: %w", pragma, err)
+				}
+			}
+
+			return nil
+		})
+	})
 }
