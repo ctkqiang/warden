@@ -321,3 +321,63 @@ func TestLookupLocalizesIntoChinese(t *testing.T) {
 		t.Errorf("summary was not localized: %q", verdict.Summary)
 	}
 }
+
+// TestLookupAcceptsLogLine 覆盖「整行日志」输入：不是单个规范指标，
+// 但包含可提取的 IOC，必须给出精准/模式结论而不是 invalid。
+func TestLookupAcceptsLogLine(t *testing.T) {
+	store, err := db.Open(t.TempDir() + "/analyzer-logline.db")
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+
+	defer store.Close()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	if _, err := store.UpsertBatch(ctx, []model.Indicator{
+		{
+			Type:       model.TypeURL,
+			Value:      "http://a1b2.evil.example/gate.php",
+			RootDomain: "evil.example",
+			URLPath:    "/gate.php",
+			Sources:    []string{"urlhaus"},
+			Confidence: 70,
+			FirstSeen:  now,
+			LastSeen:   now,
+		},
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	service := analyzer.New(store, i18n.EN)
+
+	verdict, err := service.Lookup(ctx, "2026-12-04 GET hxxp://a1b2.evil[.]example/gate.php HTTP/1.1 200")
+	if err != nil {
+		t.Fatalf("lookup log line: %v", err)
+	}
+
+	if verdict.Verdict != model.VerdictExact {
+		t.Errorf("log line verdict = %q, want exact_match", verdict.Verdict)
+	}
+
+	// 带前缀的 C2 行同样应识别出 IP。
+	ipVerdict, err := service.Lookup(ctx, "C2 server: 47.98.12.34")
+	if err != nil {
+		t.Fatalf("lookup ip line: %v", err)
+	}
+
+	if ipVerdict.Verdict == model.VerdictInvalid {
+		t.Errorf("ip line should not be invalid: %+v", ipVerdict)
+	}
+
+	// 真正无法识别的文本仍然是 invalid。
+	invalid, err := service.Lookup(ctx, "this line contains no indicators at all")
+	if err != nil {
+		t.Fatalf("lookup junk: %v", err)
+	}
+
+	if invalid.Verdict != model.VerdictInvalid {
+		t.Errorf("junk verdict = %q, want invalid", invalid.Verdict)
+	}
+}

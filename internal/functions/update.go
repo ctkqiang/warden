@@ -91,7 +91,7 @@ func Update(arguments []string) error {
 	utilities.Heading(tr("label.release"), constants.REPO)
 	utilities.KeyValues([]utilities.KeyValue{
 		{Key: tr("label.version"), Value: current},
-		{Key: tr("update.latest"), Value: release.Tag},
+		{Key: tr("label.release"), Value: release.Tag},
 		{Key: tr("label.path"), Value: release.URL},
 	})
 
