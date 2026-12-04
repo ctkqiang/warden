@@ -29,3 +29,24 @@ coverage.html
 # 本地环境覆盖
 .env
 .env.local
+
+# AI / 助手工具产生的文件绝不入库：
+# 会话配置、提示词草稿、规则文件都属于本机工作区，不是项目源码。
+.claude/
+.claude.md
+CLAUDE.md
+.cursor/
+.cursorrules
+.aider*
+.continue/
+.copilot/
+.github/copilot-instructions.md
+.gemini/
+.windsurf/
+.codeium/
+.specstory/
+.dsh/
+*.prompt.md
+*.prompt.txt
+AGENTS.md
+/staging/
