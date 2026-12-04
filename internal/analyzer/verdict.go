@@ -75,6 +75,15 @@ func (s *Service) Lookup(ctx context.Context, raw string) (model.Verdict, error)
 
 	indicator, err := Normalize(trimmed)
 	if err != nil {
+		// 不是单个规范指标时，再试一次「从自由文本里提取」：
+		// 分析员经常整行粘贴 `GET hxxp://... 200` 或 `C2 47.98.12.34`，
+		// 直接判 invalid 会让日志管道这个核心用法失效。
+		if extracted := Extract(trimmed); len(extracted) == 1 {
+			return s.evaluate(ctx, raw, extracted[0], started)
+		} else if len(extracted) > 1 {
+			return s.multiVerdict(ctx, raw, extracted, started)
+		}
+
 		return s.invalidVerdict(raw, started), nil
 	}
 
