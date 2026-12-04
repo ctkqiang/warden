@@ -34,16 +34,31 @@ jobs:
           set -euo pipefail
           cd build
           version="${GITHUB_REF_NAME#v}"
+
+          package_one() {
+            local file="$1" target="$2"
+            cp "$file" "$target"
+            case "$target" in
+              *.exe) zip -q "${target%.exe}.zip" "$target"; rm -f "$target" ;;
+              *)     tar -czf "$target.tar.gz" "$target"; rm -f "$target" ;;
+            esac
+          }
+
           for file in warden-*; do
             case "$file" in
-              *.exe) zip -q "${file%.exe}_${version}.zip" "$file" ;;
-              *) cp "$file" "warden_${version}_${file#warden-}"
-                 tar -czf "warden_${version}_${file#warden-}.tar.gz" "warden_${version}_${file#warden-}"
-                 rm -f "warden_${version}_${file#warden-}" ;;
+              *.exe)
+                base="${file%.exe}"
+                package_one "$file" "warden_${version}_${base#warden-}.exe"
+                ;;
+              *)
+                package_one "$file" "warden_${version}_${file#warden-}"
+                ;;
             esac
           done
-          rm -f warden-darwin-amd64 warden-darwin-arm64 warden-linux-amd64 warden-linux-arm64 warden-linux-arm warden-windows-amd64.exe warden-windows-arm64.exe warden-freebsd-amd64 warden-android-arm64
-          sha256sum * > checksums.txt
+
+          rm -f warden-*
+          sha256sum ./* > checksums.txt
+          echo "--- release assets ---"
           ls -la
 
       - name: publish GitHub release
