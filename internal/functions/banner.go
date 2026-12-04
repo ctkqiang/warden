@@ -79,7 +79,12 @@ func PrintBanner() {
 	utilities.Println(centered(indent, utilities.Dim(tagline)))
 
 	if utilities.SizeNow() == utilities.SizeWide {
-		utilities.Println(centered(indent, utilities.Dim(constants.LICENSE_NAME+" · passive OSINT only · 127.0.0.1:8080")))
+		listen := Current().Config.Listen
+		if listen == "" {
+			listen = constants.DefaultListen
+		}
+
+		utilities.Println(centered(indent, utilities.Dim(tr("banner.meta", constants.LICENSE_NAME, listen))))
 	}
 
 	utilities.Println()
@@ -123,5 +128,14 @@ func PrintDeveloper() {
 	metadata := constants.DeveloperMetadata
 	metadata.Version = DisplayVersion()
 
-	utilities.Println(metadata.String())
+	utilities.Rule()
+	utilities.KeyValues([]utilities.KeyValue{
+		{Key: tr("label.developer.name"), Value: metadata.Name},
+		{Key: tr("label.developer.org"), Value: metadata.Organisation},
+		{Key: tr("label.developer.email"), Value: metadata.Email},
+		{Key: tr("label.developer.weixin"), Value: metadata.Weixin},
+		{Key: tr("label.version"), Value: metadata.Version},
+		{Key: tr("label.developer.project"), Value: metadata.ProjectUrl},
+	})
+	utilities.Rule()
 }

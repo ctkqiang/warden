@@ -105,7 +105,11 @@ func (s *Service) Enrich(ctx context.Context, target string, lang i18n.Lang) (mo
 		return model.EnrichmentReport{}, fmt.Errorf("not an IP or domain: %q", target)
 	}
 
-	cacheKey := iocType + "|" + host
+	if lang == "" {
+		lang = i18n.EN
+	}
+
+	cacheKey := string(lang) + "|" + iocType + "|" + host
 
 	s.mu.Lock()
 	if cached, ok := s.cache[cacheKey]; ok && time.Now().Before(cached.expires) {

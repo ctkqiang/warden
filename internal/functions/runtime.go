@@ -7,6 +7,8 @@
 package functions
 
 import (
+	"strings"
+
 	"github.com/ctkqiang/warden/internal/i18n"
 	"github.com/ctkqiang/warden/internal/model"
 	"github.com/ctkqiang/warden/internal/storage"
@@ -42,4 +44,40 @@ func tr(key string, args ...any) string {
 // localized 在需要显式指定语言时使用（比如手册语言与界面语言不一致）。
 func localized(lang i18n.Lang, key string, args ...any) string {
 	return i18n.T(lang, key, args...)
+}
+
+// regionLabel 返回区域的本地化名称。
+func regionLabel(region string) string {
+	if strings.EqualFold(strings.TrimSpace(region), "cn") {
+		return tr("label.region_cn")
+	}
+
+	return tr("label.region_global")
+}
+
+// syncModeLabel 返回同步模式的本地化标签。
+func syncModeLabel(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case string(model.SyncManual):
+		return tr("sync.mode.manual")
+	case string(model.SyncBoot):
+		return tr("sync.mode.startup")
+	case string(model.SyncTicker):
+		return tr("sync.mode.schedule")
+	case string(model.SyncDryRun):
+		return tr("sync.mode.dry_run")
+	default:
+		return mode
+	}
+}
+
+// providerStatusLabel 返回富化提供方状态的本地化标签。
+func providerStatusLabel(status model.ProviderStatus) string {
+	key := "status." + string(status)
+	label := tr(key)
+	if label == key {
+		return string(status)
+	}
+
+	return label
 }

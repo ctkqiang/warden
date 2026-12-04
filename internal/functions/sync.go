@@ -3,7 +3,6 @@ package functions
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -103,10 +102,10 @@ func Sync(arguments []string) error {
 		utilities.Heading(tr("sync.title"), "")
 
 		enabled := manager.Registry().Enabled(config)
-		utilities.StepInfo(tr("sync.starting", len(enabled), config.Region), "")
+		utilities.StepInfo(tr("sync.starting", len(enabled), regionLabel(config.Region)), "")
 
 		if config.RegionIsCN() {
-			utilities.StepInfo(tr("sync.region_note", "cn"), "")
+			utilities.StepInfo(tr("sync.region_note", regionLabel(config.Region)), "")
 		}
 	}
 
@@ -120,7 +119,7 @@ func Sync(arguments []string) error {
 
 		switch state.Status {
 		case model.FeedOK:
-			utilities.StepOK(fmt.Sprintf(tr("sync.feed.ok", label, state.ItemsTotal, state.ItemsNew, state.Duplicates)), elapsed)
+			utilities.StepOK(tr("sync.feed.ok", label, state.ItemsTotal, state.ItemsNew, state.Duplicates), elapsed)
 		case model.FeedNotModified:
 			utilities.StepInfo(tr("sync.feed.notmod", label), "")
 		case model.FeedUnconfigured:
@@ -130,7 +129,7 @@ func Sync(arguments []string) error {
 		case model.FeedError:
 			utilities.StepFail(label, errors.New(state.Error))
 		default:
-			utilities.StepInfo(label, string(state.Status))
+			utilities.StepInfo(label, statusLabel(state.Status))
 		}
 	}
 
@@ -173,7 +172,7 @@ func Sync(arguments []string) error {
 
 	total, err := store.Count(context.Background())
 	if err == nil {
-		utilities.Println(utilities.Dim(fmt.Sprintf(tr("sync.totals"), total)))
+		utilities.Println(utilities.Dim(tr("sync.totals", total)))
 	}
 
 	unconfigured := 0
@@ -186,7 +185,7 @@ func Sync(arguments []string) error {
 
 	if unconfigured > 0 {
 		utilities.Println()
-		utilities.Println(utilities.Yellow("· ") + fmt.Sprintf(tr("feeds.key"), Current().Config.Path))
+		utilities.Println(utilities.Yellow("· ") + tr("feeds.key", Current().Config.Path))
 	}
 
 	utilities.Println()

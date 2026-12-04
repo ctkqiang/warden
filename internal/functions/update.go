@@ -70,7 +70,7 @@ func Update(arguments []string) error {
 			return nil
 		}
 
-		return runtimeError(fmt.Errorf(tr("err.update_check"), err))
+		return runtimeError(errors.New(tr("err.update_check", err)))
 	}
 
 	current := DisplayVersion()
@@ -98,7 +98,7 @@ func Update(arguments []string) error {
 	utilities.Println()
 
 	if available {
-		utilities.Printf("%s %s\n", utilities.Yellow("·"), fmt.Sprintf(tr("update.available"), current, release.Tag))
+		utilities.Printf("%s %s\n", utilities.Yellow("·"), tr("update.available", current, release.Tag))
 		utilities.Printf("  %s\n", utilities.Dim(tr("update.hint", upgradeHint(version.Source(constants.BuildVersion)))))
 	} else {
 		utilities.Printf("%s %s\n", utilities.Green("✓"), tr("update.current", current))

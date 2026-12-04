@@ -17,15 +17,34 @@ import (
 	"github.com/ctkqiang/warden/internal/model"
 )
 
-// configHeader 写进生成的 config.yaml 顶部：用户第一眼就知道哪些键可以改，
+// configHeaderEN / configHeaderZH 写进生成的 config.yaml 顶部：
+// 按当前系统语言生成注释，用户第一眼就知道哪些键可以改、文档在哪，
 // 以及「密钥不要提交进版本库」这条硬规矩。
-const configHeader = `# Warden configuration
+const configHeaderEN = `# Warden configuration
 # Docs: https://github.com/ctkqiang/warden/blob/main/docs/en/configuration.md
+# Language defaults to "auto" (follows WARDEN_LANG and your system locale, falling back to en).
 # Secrets may also be supplied through environment variables (they win over this file):
 #   WARDEN_TOKEN, WARDEN_ABUSECH_AUTH_KEY, WARDEN_THREATBOOK_KEY, WARDEN_FOFA_EMAIL, WARDEN_FOFA_KEY
 # This file is created with mode 0600: it can hold API keys.
 
 `
+
+const configHeaderZH = `# Warden 配置文件
+# 文档：https://github.com/ctkqiang/warden/blob/main/docs/zh-CN/configuration.md
+# language 默认为 "auto"（自动跟随 WARDEN_LANG 与操作系统区域设置，无法识别时回落 en）。
+# 密钥也可通过环境变量传入（优先级高于本文件）：
+#   WARDEN_TOKEN, WARDEN_ABUSECH_AUTH_KEY, WARDEN_THREATBOOK_KEY, WARDEN_FOFA_EMAIL, WARDEN_FOFA_KEY
+# 本文件默认以 0600 权限创建，请勿提交到版本库。
+
+`
+
+func configHeaderFor(lang i18n.Lang) string {
+	if lang == i18n.ZH {
+		return configHeaderZH
+	}
+
+	return configHeaderEN
+}
 
 // Default 返回一份可直接运行的默认配置。
 func Default() model.Config {
@@ -169,8 +188,8 @@ func applyEnv(config *model.Config) {
 // Validate 校验配置。宁可启动时失败，也不要带着「同步间隔 0s」跑成忙等，
 // 或者把监听地址写成 8080 却没人发现。
 func Validate(config model.Config) error {
-	if _, ok := i18n.Parse(config.Language); !ok && !strings.EqualFold(config.Language, "auto") {
-		return fmt.Errorf("language %q: expected auto, en or zh-CN", config.Language)
+	if _, ok := i18n.Parse(config.Language); !ok && !i18n.IsAuto(config.Language) {
+		return fmt.Errorf("language %q: expected auto, en, zh or zh-CN", config.Language)
 	}
 
 	if region := strings.ToLower(config.Region); region != "global" && region != "cn" {
@@ -298,7 +317,13 @@ func parseDurationField(field string, raw string, min, max interface{ String() s
 }
 
 // Save 写配置文件：先写临时文件再改名，避免写一半断电留下半个 YAML。
+// 文件头注释自动按配置或系统区域选择中文/英文。
 func Save(path string, config model.Config) error {
+	return SaveWithLang(path, config, i18n.Resolve(config.Language))
+}
+
+// SaveWithLang 按指定语言写入配置文件注释头并原子落盘。
+func SaveWithLang(path string, config model.Config, lang i18n.Lang) error {
 	if err := os.MkdirAll(filepath.Dir(path), constants.DIR_PERMISSION); err != nil {
 		return err
 	}
@@ -308,7 +333,7 @@ func Save(path string, config model.Config) error {
 		return err
 	}
 
-	content := configHeader + string(payload)
+	content := configHeaderFor(lang) + string(payload)
 
 	temp, err := os.CreateTemp(filepath.Dir(path), ".config-*.yaml")
 	if err != nil {
@@ -351,7 +376,13 @@ func Set(config model.Config, key string, value string) (model.Config, error) {
 
 	switch key {
 	case "language":
-		config.Language = value
+		if i18n.IsAuto(value) {
+			config.Language = "auto"
+		} else if parsed, ok := i18n.Parse(value); ok {
+			config.Language = string(parsed)
+		} else {
+			config.Language = value
+		}
 	case "listen":
 		config.Listen = value
 	case "region":

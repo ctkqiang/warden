@@ -6,7 +6,7 @@ macOS 为 `~/Library/Application Support/warden`，Windows 为 `%AppData%\warden
 
 ## 配置项
 
-      language: auto            # auto | en | zh-CN
+      language: auto            # auto | en | zh | zh-CN（auto 自动检测系统/环境变量区域）
       listen: 127.0.0.1:8080
       region: global            # global | cn
       database: ""              # 空 = <配置目录>/warden.db

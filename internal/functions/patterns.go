@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -93,7 +94,7 @@ func Patterns(arguments []string) error {
 	for _, kind := range kinds {
 		clusters, err := service.Clusters(ctx, kind, limit)
 		if err != nil {
-			return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+			return runtimeError(errors.New(tr("err.db_query", err)))
 		}
 
 		response.Clusters[string(kind)] = clusters
@@ -116,7 +117,7 @@ func Patterns(arguments []string) error {
 		utilities.Heading(patternTitle(kind), patternHint(kind))
 
 		if len(clusters) == 0 {
-			utilities.Println(utilities.Dim("  " + fmt.Sprintf(tr("patterns.empty"), constants.TOOL_NAME)))
+			utilities.Println(utilities.Dim("  " + tr("patterns.empty", constants.TOOL_NAME)))
 
 			continue
 		}
@@ -141,7 +142,7 @@ func Patterns(arguments []string) error {
 
 	if total == 0 {
 		utilities.Println()
-		utilities.Println(utilities.Dim(fmt.Sprintf(tr("patterns.empty"), constants.TOOL_NAME)))
+		utilities.Println(utilities.Dim(tr("patterns.empty", constants.TOOL_NAME)))
 	}
 
 	utilities.Println()

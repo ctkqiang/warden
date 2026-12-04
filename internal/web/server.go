@@ -55,7 +55,7 @@ func NewServer(config model.Config, store *db.Store, manager *collector.Manager,
 	}
 
 	if lang == "" {
-		lang = i18n.EN
+		lang = i18n.Resolve(config.Language)
 	}
 
 	server := &Server{
@@ -439,22 +439,19 @@ func (s *Server) writeError(writer http.ResponseWriter, request *http.Request, s
 	}})
 }
 
-// requestLang 从 ?lang= > Accept-Language > 默认语言 依次解析。
+// requestLang 从 ?lang= > Accept-Language（含 q 权重） > 默认语言 依次解析。
 func (s *Server) requestLang(request *http.Request) i18n.Lang {
-	if raw := request.URL.Query().Get("lang"); raw != "" {
-		if lang, ok := i18n.Parse(raw); ok {
-			return lang
+	if raw := strings.TrimSpace(request.URL.Query().Get("lang")); raw != "" {
+		if !i18n.IsAuto(raw) {
+			if lang, ok := i18n.Parse(raw); ok {
+				return lang
+			}
 		}
 	}
 
 	if header := request.Header.Get("Accept-Language"); header != "" {
-		parts := strings.Split(header, ",")
-
-		for _, part := range parts {
-			candidate := strings.TrimSpace(strings.SplitN(part, ";", 2)[0])
-			if lang, ok := i18n.Parse(candidate); ok {
-				return lang
-			}
+		if lang, ok := i18n.ParseAcceptLanguage(header); ok {
+			return lang
 		}
 	}
 
@@ -467,7 +464,20 @@ func (s *Server) analyzerFor(request *http.Request) *analyzer.Service {
 	return analyzer.New(s.store, s.requestLang(request))
 }
 
-// handleIndex 返回内嵌的控制台页面。
+// configLangAttr 返回传给前端的语言模式："auto" 或规范语言标签（en / zh-CN）。
+func (s *Server) configLangAttr() string {
+	if s.config.Language == "" || i18n.IsAuto(s.config.Language) {
+		return "auto"
+	}
+
+	if parsed, ok := i18n.Parse(s.config.Language); ok {
+		return string(parsed)
+	}
+
+	return "auto"
+}
+
+// handleIndex 返回内嵌的控制台页面，并在 <html> 上注入服务端语言元属性（零内联脚本，保持严格 CSP）。
 func (s *Server) handleIndex(writer http.ResponseWriter, request *http.Request) {
 	payload, err := staticFiles.ReadFile("static/index.html")
 	if err != nil {
@@ -476,9 +486,14 @@ func (s *Server) handleIndex(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 
+	resolved := s.requestLang(request)
+	htmlTag := fmt.Sprintf(`<html lang="%s" data-server-lang="%s" data-config-lang="%s">`, resolved, s.lang, s.configLangAttr())
+	rendered := strings.Replace(string(payload), `<html lang="en">`, htmlTag, 1)
+
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.Header().Set("Cache-Control", "no-cache")
-	_, _ = writer.Write(payload)
+	writer.Header().Set("Vary", "Accept-Language")
+	_, _ = writer.Write([]byte(rendered))
 }
 
 // apiMethods 记录已知 API 路径允许的方法。

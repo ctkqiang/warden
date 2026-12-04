@@ -6,7 +6,7 @@ Linux/Termux, `~/Library/Application Support/warden` on macOS,
 
 ## Keys
 
-      language: auto            # auto | en | zh-CN
+      language: auto            # auto | en | zh | zh-CN (auto detects OS/env locale)
       listen: 127.0.0.1:8080
       region: global            # global | cn
       database: ""              # empty = <config dir>/warden.db

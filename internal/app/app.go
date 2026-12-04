@@ -168,6 +168,14 @@ func Execute(args []string) int {
 		return 2
 	}
 
+	if options.Language != "" && !i18n.IsAuto(options.Language) {
+		if _, ok := i18n.Parse(options.Language); !ok {
+			utilities.Printf("%s %s\n", utilities.Red("✗"), i18n.T(lang, "err.invalid_value", options.Language, "--lang"))
+
+			return 2
+		}
+	}
+
 	if options.NoColor {
 		_ = os.Setenv(constants.ENV_NO_COLOR, "1")
 	}
@@ -206,7 +214,11 @@ func Execute(args []string) int {
 		config.Logging.Level = "error"
 	}
 
-	lang = i18n.Resolve(firstNonEmpty(options.Language, config.Language))
+	if options.Language != "" {
+		lang = i18n.Resolve(options.Language)
+	} else {
+		lang = i18n.Resolve(config.Language)
+	}
 
 	utilities.InitLogger(config.Logging.Level, config.Logging.Format)
 
@@ -275,15 +287,4 @@ func localizeOptionError(lang i18n.Lang, err error) string {
 	}
 
 	return fmt.Sprintf("%v", err)
-}
-
-// firstNonEmpty 返回第一个非空字符串。
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return value
-		}
-	}
-
-	return ""
 }
