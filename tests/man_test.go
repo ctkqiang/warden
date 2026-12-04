@@ -83,9 +83,14 @@ func TestManFallbackToEnglish(t *testing.T) {
 	}
 
 	// 构造一个只存在于英文的页面名是不现实的（两边目录一致），
-	// 这里验证未知语言回落到英文目录而不是返回空。
+	// 这里验证未知语言回落到英文目录，以及 zh / zh_CN 简写能命中中文页。
 	content, ok, _ = man.Page("fr-FR", "serve")
 	if !ok || content == "" {
 		t.Error("unknown language must fall back to English pages")
+	}
+
+	content, ok, localized = man.Page("zh", "serve")
+	if !ok || !localized || !strings.Contains(content, "控制台") {
+		t.Errorf("man.Page(zh, serve) should return Chinese manual page")
 	}
 }

@@ -2,10 +2,12 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
 
+	"github.com/ctkqiang/warden/internal/constants"
 	"github.com/ctkqiang/warden/internal/model"
 	"github.com/ctkqiang/warden/internal/utilities"
 )
@@ -36,7 +38,7 @@ func Stats(arguments []string) error {
 
 	stats, err := store.Stats(ctx, 0)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	stats.Patterns = make(map[string]int, len(model.AllPatternKinds))
@@ -112,7 +114,7 @@ func Stats(arguments []string) error {
 	} else {
 		sync := stats.LastSync
 		utilities.KeyValues([]utilities.KeyValue{
-			{Key: tr("label.mode"), Value: sync.Mode},
+			{Key: tr("label.mode"), Value: syncModeLabel(sync.Mode)},
 			{Key: tr("label.duration"), Value: (time.Duration(sync.DurationMS) * time.Millisecond).String()},
 			{Key: tr("label.feeds"), Value: fmt.Sprintf("%d / %d", sync.FeedsOK, sync.FeedsTotal)},
 			{Key: tr("label.new"), Value: fmt.Sprintf("%d", sync.ItemsNew)},
@@ -123,7 +125,7 @@ func Stats(arguments []string) error {
 
 	if stats.Database.IOCCount == 0 {
 		utilities.Println()
-		utilities.Println(utilities.Yellow("· ") + fmt.Sprintf(tr("db.empty.hint"), "warden"))
+		utilities.Println(utilities.Yellow("· ") + tr("db.empty.hint", constants.TOOL_NAME))
 	}
 
 	utilities.Println()

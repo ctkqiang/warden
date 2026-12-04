@@ -13,11 +13,21 @@
   const I18N = {
     en: {
       "a11y.skip": "Skip to content",
+      "a11y.primaryNav": "Primary navigation",
+      "a11y.toggleNav": "Toggle navigation",
       "app.tagline": "Local-first blue-team IOC workbench",
+      "app.regionTitle": "Feed delivery region",
       "app.regionGlobal": "Global",
       "app.regionCN": "Mainland China",
       "app.loading": "Loading",
       "app.offline": "offline",
+
+      "lang.switchLabel": "Language",
+      "lang.auto": "Auto",
+      "lang.autoHint": "Follow system locale",
+      "lang.en": "English (en)",
+      "lang.zh": "Simplified Chinese (zh-CN)",
+      "lang.modeAuto": "{lang} · auto",
 
       "nav.dashboard": "Dashboard",
       "nav.lookup": "Lookup",
@@ -30,6 +40,7 @@
       "common.refreshing": "Refreshing…",
       "common.copy": "Copy",
       "common.copied": "Copied to clipboard",
+      "common.close": "Close",
       "common.error": "Something went wrong",
       "common.never": "never",
       "common.lastUpdated": "Updated {time}",
@@ -158,6 +169,19 @@
       "risk.info": "info",
       "risk.unknown": "unknown",
 
+      "sync.mode.manual": "manual",
+      "sync.mode.startup": "startup",
+      "sync.mode.schedule": "schedule",
+      "sync.mode.dry_run": "dry-run",
+
+      "category.phishing": "phishing",
+      "category.malware": "malware",
+      "category.c2": "C2",
+      "category.brute-force": "brute-force",
+      "category.vulnerability": "vulnerability",
+      "category.compromised-host": "compromised host",
+      "category.custom": "custom",
+
       "about.title": "About",
       "about.subtitle": "Build, runtime and safety notes for this local workbench.",
       "about.runtime": "Runtime",
@@ -169,8 +193,11 @@
       "about.database": "Database",
       "about.config": "Configuration",
       "about.language": "Language",
+      "about.systemLocale": "System locale",
       "about.region": "Region",
       "about.auth": "Writes need token",
+      "about.syncInterval": "Sync interval",
+      "about.proxy": "Proxy",
       "about.enrichment": "Enrichment providers",
       "about.enabled": "enabled",
       "about.disabled": "disabled",
@@ -198,11 +225,21 @@
 
     "zh-CN": {
       "a11y.skip": "跳到正文",
+      "a11y.primaryNav": "主导航",
+      "a11y.toggleNav": "切换导航菜单",
       "app.tagline": "本地优先的蓝队威胁情报工作台",
+      "app.regionTitle": "情报源投递区域",
       "app.regionGlobal": "全球",
       "app.regionCN": "中国大陆",
       "app.loading": "加载中",
       "app.offline": "离线",
+
+      "lang.switchLabel": "语言",
+      "lang.auto": "自动",
+      "lang.autoHint": "自动跟随系统语言",
+      "lang.en": "English (en)",
+      "lang.zh": "简体中文 (zh-CN)",
+      "lang.modeAuto": "{lang} · 自动",
 
       "nav.dashboard": "仪表盘",
       "nav.lookup": "情报查询",
@@ -215,6 +252,7 @@
       "common.refreshing": "刷新中…",
       "common.copy": "复制",
       "common.copied": "已复制到剪贴板",
+      "common.close": "关闭",
       "common.error": "出错了",
       "common.never": "从未",
       "common.lastUpdated": "更新于 {time}",
@@ -343,6 +381,19 @@
       "risk.info": "提示",
       "risk.unknown": "未知",
 
+      "sync.mode.manual": "手动",
+      "sync.mode.startup": "启动",
+      "sync.mode.schedule": "定时",
+      "sync.mode.dry_run": "试运行",
+
+      "category.phishing": "钓鱼",
+      "category.malware": "恶意软件",
+      "category.c2": "C2 控制端",
+      "category.brute-force": "暴力破解",
+      "category.vulnerability": "漏洞利用",
+      "category.compromised-host": "失陷主机",
+      "category.custom": "自定义",
+
       "about.title": "关于",
       "about.subtitle": "本工作台的构建信息、运行配置与安全说明。",
       "about.runtime": "运行状态",
@@ -354,8 +405,11 @@
       "about.database": "数据库",
       "about.config": "配置",
       "about.language": "语言",
+      "about.systemLocale": "系统区域",
       "about.region": "区域",
       "about.auth": "写接口需要令牌",
+      "about.syncInterval": "同步间隔",
+      "about.proxy": "代理",
       "about.enrichment": "富化提供方",
       "about.enabled": "已启用",
       "about.disabled": "未启用",
@@ -391,8 +445,11 @@
     about: "nav.about"
   };
 
+  const initialLang = resolveLanguageState();
+
   const state = {
-    lang: resolveLanguage(),
+    langMode: initialLang.mode,
+    lang: initialLang.lang,
     view: "dashboard",
     controller: null,
     refreshTimer: null,
@@ -406,15 +463,95 @@
   };
 
   /* ------------------------------------------------------------ helpers */
-  function resolveLanguage() {
-    // ?lang=en on the URL wins: handy for shared links, kiosks and screenshots.
-    const forced = new URLSearchParams(window.location.search).get("lang");
-    if (forced && I18N[forced]) return forced;
+  function normalizeLanguage(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const cleaned = raw.trim().toLowerCase().replace(/_/g, "-").split("@")[0].split(".")[0];
+    if (!cleaned || cleaned === "auto") return "";
+    if (cleaned === "zh" || cleaned.indexOf("zh-") === 0 || cleaned === "cn" || cleaned === "chinese") return "zh-CN";
+    if (cleaned === "en" || cleaned.indexOf("en-") === 0 || cleaned === "english") return "en";
+    return "";
+  }
 
+  function detectSystemLanguage() {
+    const candidates = [];
+    if (Array.isArray(navigator.languages)) {
+      navigator.languages.forEach(function (item) { candidates.push(item); });
+    }
+    if (navigator.language) candidates.push(navigator.language);
+
+    for (let index = 0; index < candidates.length; index++) {
+      const parsed = normalizeLanguage(candidates[index]);
+      if (parsed && I18N[parsed]) return parsed;
+    }
+
+    const serverLang = normalizeLanguage(document.documentElement.dataset.serverLang || "");
+    if (serverLang && I18N[serverLang]) return serverLang;
+
+    return "en";
+  }
+
+  function resolveLanguageState() {
+    // 1. ?lang=en / ?lang=zh / ?lang=zh-CN / ?lang=auto on the URL wins.
+    const forced = new URLSearchParams(window.location.search).get("lang");
+    if (forced) {
+      if (forced.trim().toLowerCase() === "auto") {
+        return { mode: "auto", lang: detectSystemLanguage() };
+      }
+      const parsedForced = normalizeLanguage(forced);
+      if (parsedForced && I18N[parsedForced]) return { mode: parsedForced, lang: parsedForced };
+    }
+
+    // 2. Explicit user selection stored in localStorage.
     const stored = localStorage.getItem("warden.lang");
-    if (stored && I18N[stored]) return stored;
-    const browser = (navigator.language || "en").toLowerCase();
-    return browser.indexOf("zh") === 0 ? "zh-CN" : "en";
+    if (stored) {
+      if (stored.trim().toLowerCase() === "auto") {
+        return { mode: "auto", lang: detectSystemLanguage() };
+      }
+      const parsedStored = normalizeLanguage(stored);
+      if (parsedStored && I18N[parsedStored]) return { mode: parsedStored, lang: parsedStored };
+    }
+
+    // 3. Server config explicitly pinned to en or zh-CN (not "auto").
+    const configLang = normalizeLanguage(document.documentElement.dataset.configLang || "");
+    if (configLang && I18N[configLang]) {
+      return { mode: configLang, lang: configLang };
+    }
+
+    // 4. Automatic system/browser locale detection.
+    return { mode: "auto", lang: detectSystemLanguage() };
+  }
+
+  function syncModeLabel(mode) {
+    if (!mode) return "—";
+    const key = "sync.mode." + String(mode).toLowerCase().replace(/-/g, "_");
+    const label = t(key);
+    return label === key ? String(mode) : label;
+  }
+
+  function patternKindLabel(kind) {
+    switch (kind) {
+      case "root_domain": return t("clusters.rootDomain");
+      case "ip_prefix_24": return t("clusters.subnet");
+      case "url_path": return t("clusters.path");
+      default: return String(kind || "—");
+    }
+  }
+
+  function regionLabel(region) {
+    return String(region || "").toLowerCase() === "cn" ? t("app.regionCN") : t("app.regionGlobal");
+  }
+
+  function categoryLabel(category) {
+    if (!category) return "—";
+    const key = "category." + String(category).toLowerCase();
+    const label = t(key);
+    return label === key ? String(category) : label;
+  }
+
+  function languageDisplayLabel(lang, mode) {
+    const base = lang === "zh-CN" ? t("lang.zh") : t("lang.en");
+    if (mode === "auto") return t("lang.modeAuto", { lang: base });
+    return base;
   }
 
   function t(key, vars) {
@@ -812,7 +949,7 @@
     const syncStrip = lastSync
       ? card("dash.lastSync", "", [
           el("div", { class: "meta-line" },
-            el("span", { text: t("dash.syncMode") + ": " + lastSync.mode }),
+            el("span", { text: t("dash.syncMode") + ": " + syncModeLabel(lastSync.mode) }),
             el("span", { text: t("dash.duration") + ": " + lastSync.duration_ms + " ms" }),
             el("span", { text: t("dash.feedsOk") + ": " + lastSync.feeds_ok + " / " + lastSync.feeds_total }),
             el("span", { text: t("dash.new") + ": " + num(lastSync.items_new) }),
@@ -1038,7 +1175,7 @@
       verdict.patterns.forEach(function (hit) {
         grid.append(el("div", { class: "pattern-card" },
           el("div", { class: "pattern-head" },
-            pill(hit.kind, "accent"),
+            pill(patternKindLabel(hit.kind), "accent"),
             el("span", { class: "mono", text: (hit.count || 0) + "×" })
           ),
           el("div", { class: "pattern-detail", text: hit.detail || hit.value }),
@@ -1153,7 +1290,7 @@
         grid.append(el("div", { class: "provider-card" },
           el("div", { class: "provider-head" },
             el("span", { text: provider.name }),
-            pill(status, tone)
+            pill(prettyStatus(status), tone)
           ),
           body,
           provider.docs && safeHref(provider.docs)
@@ -1341,7 +1478,7 @@
         onkeydown: function (event) { if (event.key === "Enter") openDrawer(feed); }
       },
         el("td", { class: "strong", text: label }),
-        el("td", { text: feed.category || "—" }),
+        el("td", { text: categoryLabel(feed.category) }),
         el("td", {}, statusPill(feed.status)),
         el("td", { class: "num", text: num(feed.items_total) }),
         el("td", { class: "num", text: num(feed.items_new) }),
@@ -1402,20 +1539,20 @@
     const body = document.getElementById("drawer-body");
     const title = document.getElementById("drawer-title");
 
-    title.textContent = feed.label || feed.name;
-    clear(body);
+    const label = state.lang === "zh-CN" ? (feed.label_zh || feed.label || feed.name) : (feed.label || feed.name);
 
-    const label = state.lang === "zh-CN" ? (feed.label_zh || feed.label) : feed.label;
+    title.textContent = label;
+    clear(body);
 
     body.append(
       el("div", { class: "meta-chips" },
         chip("feeds.status", prettyStatus(feed.status)),
-        chip("feeds.region", feed.region),
+        chip("feeds.region", regionLabel(feed.region)),
         chip("feeds.format", feed.format),
-        chip("feeds.category", feed.category || "—")
+        chip("feeds.category", categoryLabel(feed.category))
       ),
       kvRows([
-        ["feeds.name", label || feed.name],
+        ["feeds.name", label],
         ["feeds.url", feed.url],
         ["feeds.resolvedUrl", feed.resolved_url || "—"],
         ["feeds.items", num(feed.items_total)],
@@ -1531,11 +1668,12 @@
         ])]),
         card("about.config", "", [kvRowsPlain([
           [t("about.database"), health.database ? health.database.path : "—"],
-          [t("about.language"), config.language || state.lang],
-          [t("about.region"), config.region === "cn" ? t("app.regionCN") : t("app.regionGlobal")],
+          [t("about.language"), languageDisplayLabel(state.lang, state.langMode)],
+          [t("about.systemLocale"), config.system_locale || navigator.language || "—"],
+          [t("about.region"), regionLabel(config.region)],
           [t("about.auth"), config.auth_enabled ? t("about.enabled") : t("about.disabled")],
-          ["Sync interval", config.sync_interval || "—"],
-          ["Proxy", config.proxy ? t("about.enabled") : t("about.disabled")]
+          [t("about.syncInterval"), config.sync_interval || "—"],
+          [t("about.proxy"), config.proxy ? t("about.enabled") : t("about.disabled")]
         ])]),
         card("about.enrichment", "", [
           el("ul", { class: "list-plain" }, providerRows.map(function (row) {
@@ -1663,17 +1801,48 @@
       node.textContent = t(node.dataset.i18n);
     });
 
+    document.querySelectorAll("[data-i18n-title]").forEach(function (node) {
+      node.setAttribute("title", t(node.dataset.i18nTitle));
+    });
+
+    document.querySelectorAll("[data-i18n-aria-label]").forEach(function (node) {
+      node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
+    });
+
     document.querySelectorAll(".lang-btn").forEach(function (button) {
-      const active = button.dataset.lang === state.lang;
+      const target = button.dataset.lang;
+      const active = target === state.langMode;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 
-  function setLanguage(lang) {
-    if (!I18N[lang] || lang === state.lang) return;
-    state.lang = lang;
-    localStorage.setItem("warden.lang", lang);
+  function setLanguage(choice) {
+    let nextMode = state.langMode;
+    let nextLang = state.lang;
+
+    if (String(choice || "").trim().toLowerCase() === "auto") {
+      nextMode = "auto";
+      nextLang = detectSystemLanguage();
+    } else {
+      const parsed = normalizeLanguage(choice);
+      if (!parsed || !I18N[parsed]) return;
+      nextMode = parsed;
+      nextLang = parsed;
+    }
+
+    const changed = nextMode !== state.langMode || nextLang !== state.lang;
+    if (!changed) return;
+
+    const langChanged = nextLang !== state.lang;
+    state.langMode = nextMode;
+    state.lang = nextLang;
+    localStorage.setItem("warden.lang", nextMode);
+
+    if (langChanged) {
+      state.lookup.lastResult = null;
+    }
+
     applyStaticTranslations();
     render();
     refreshRegion();
@@ -1753,6 +1922,18 @@
 
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") refreshHealth();
+    });
+
+    window.addEventListener("languagechange", function () {
+      if (state.langMode !== "auto") return;
+      const detected = detectSystemLanguage();
+      if (detected === state.lang) return;
+      state.lang = detected;
+      state.lookup.lastResult = null;
+      applyStaticTranslations();
+      render();
+      refreshRegion();
+      refreshHealth();
     });
   }
 

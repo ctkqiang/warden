@@ -2,7 +2,7 @@ package functions
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"runtime"
 
 	"github.com/ctkqiang/warden/internal/constants"
@@ -45,10 +45,10 @@ func sourceKey(source string) string {
 // go install 装出来的二进制继续用 go install 升级最自然。
 func upgradeHint(source string) string {
 	if source == "go-install" {
-		return fmt.Sprintf(tr("version.upgrade_go"), constants.MODULE_PATH)
+		return tr("version.upgrade_go", constants.MODULE_PATH)
 	}
 
-	return fmt.Sprintf(tr("version.upgrade_release"), constants.REPO)
+	return tr("version.upgrade_release", constants.REPO)
 }
 
 // Version 实现 `warden version`。
@@ -92,7 +92,7 @@ func Version(arguments []string) error {
 	if jsonOutput {
 		encoded, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
-			return runtimeError(fmt.Errorf(tr("err.json_encode"), err))
+			return runtimeError(errors.New(tr("err.json_encode", err)))
 		}
 
 		utilities.Println(string(encoded))
@@ -104,8 +104,8 @@ func Version(arguments []string) error {
 
 	pairs := []utilities.KeyValue{
 		{Key: tr("label.version"), Value: report.Version},
-		{Key: "组织 / Organization", Value: report.Organization},
-		{Key: "来源 / Source", Value: tr(sourceKey(source))},
+		{Key: tr("label.organization"), Value: report.Organization},
+		{Key: tr("label.source"), Value: tr(sourceKey(source))},
 	}
 
 	if report.Commit != "" {
@@ -124,7 +124,7 @@ func Version(arguments []string) error {
 	pairs = append(pairs,
 		utilities.KeyValue{Key: tr("label.platform"), Value: report.Platform},
 		utilities.KeyValue{Key: tr("label.go"), Value: report.Go},
-		utilities.KeyValue{Key: "License", Value: report.License},
+		utilities.KeyValue{Key: tr("label.license"), Value: report.License},
 		utilities.KeyValue{Key: tr("label.repo"), Value: report.Repo},
 		utilities.KeyValue{Key: tr("label.config"), Value: report.ConfigPath},
 		utilities.KeyValue{Key: tr("label.data_dir"), Value: report.DataDir},

@@ -35,19 +35,22 @@ func Man(arguments []string) error {
 
 			index++
 
-			parsed, ok := i18n.Parse(arguments[index])
-			if !ok {
+			if i18n.IsAuto(arguments[index]) {
+				lang = i18n.Resolve("auto")
+			} else if parsed, ok := i18n.Parse(arguments[index]); ok {
+				lang = parsed
+			} else {
 				return usageError(tr("err.invalid_value", arguments[index], "--lang"))
 			}
-
-			lang = parsed
 		case strings.HasPrefix(argument, "--lang="):
-			parsed, ok := i18n.Parse(strings.TrimPrefix(argument, "--lang="))
-			if !ok {
-				return usageError(tr("err.invalid_value", strings.TrimPrefix(argument, "--lang="), "--lang"))
+			rawLang := strings.TrimPrefix(argument, "--lang=")
+			if i18n.IsAuto(rawLang) {
+				lang = i18n.Resolve("auto")
+			} else if parsed, ok := i18n.Parse(rawLang); ok {
+				lang = parsed
+			} else {
+				return usageError(tr("err.invalid_value", rawLang, "--lang"))
 			}
-
-			lang = parsed
 		case strings.HasPrefix(argument, "-"):
 			return usageError(tr("err.unknown_flag", argument))
 		default:
@@ -67,7 +70,7 @@ func Man(arguments []string) error {
 
 	if page == "" {
 		printManIndex(lang)
-		utilities.Printf("\n%s %s\n", utilities.Cyan(constants.TOOL_NAME+" man <page>"), utilities.Dim(tr("man.hint", constants.TOOL_NAME)))
+		utilities.Printf("\n%s %s\n", utilities.Dim(tr("label.hint")+":"), utilities.Cyan(tr("man.hint", constants.TOOL_NAME)))
 
 		return nil
 	}

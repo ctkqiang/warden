@@ -36,6 +36,10 @@ func (e *ExitError) Unwrap() error {
 
 // usageError 是参数/用法错误（退出码 2）。
 func usageError(format string, args ...any) error {
+	if len(args) == 0 {
+		return &ExitError{Code: 2, Message: format}
+	}
+
 	return &ExitError{Code: 2, Message: fmt.Sprintf(format, args...)}
 }
 
