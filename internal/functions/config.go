@@ -1,8 +1,9 @@
 package functions
 
 import (
-	"fmt"
+	"errors"
 
+	"github.com/ctkqiang/warden/internal/i18n"
 	"github.com/ctkqiang/warden/internal/storage"
 	"github.com/ctkqiang/warden/internal/utilities"
 )
@@ -27,7 +28,7 @@ func Config(arguments []string) error {
 	case "show":
 		payload, err := storage.RedactedYAML(Current().Config)
 		if err != nil {
-			return runtimeError(fmt.Errorf(tr("err.config_save", Current().Config.Path, err)))
+			return runtimeError(errors.New(tr("err.config_save", Current().Config.Path, err)))
 		}
 
 		utilities.Println(payload)
@@ -70,8 +71,8 @@ func configInit(arguments []string) error {
 	fresh := storage.Default()
 	fresh.Path = config.Path
 
-	if err := storage.Save(config.Path, fresh); err != nil {
-		return runtimeError(fmt.Errorf(tr("err.config_save", config.Path, err)))
+	if err := storage.SaveWithLang(config.Path, fresh, Current().Lang); err != nil {
+		return runtimeError(errors.New(tr("err.config_save", config.Path, err)))
 	}
 
 	utilities.Printf("%s %s\n", utilities.Green("✓"), tr("config.created", config.Path))
@@ -95,8 +96,13 @@ func configSet(arguments []string) error {
 		return usageError(err.Error())
 	}
 
-	if err := storage.Save(config.Path, updated); err != nil {
-		return runtimeError(fmt.Errorf(tr("err.config_save", config.Path, err)))
+	headerLang := Current().Lang
+	if key == "language" {
+		headerLang = i18n.Resolve(updated.Language)
+	}
+
+	if err := storage.SaveWithLang(config.Path, updated, headerLang); err != nil {
+		return runtimeError(errors.New(tr("err.config_save", config.Path, err)))
 	}
 
 	utilities.Printf("%s %s\n", utilities.Green("✓"), tr("config.updated", key, config.Path))

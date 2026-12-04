@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -98,7 +99,7 @@ func Doctor(arguments []string) error {
 	store, storeErr := openStore()
 	if storeErr != nil {
 		report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.database"), Status: "fail", Detail: functionsErrorMessage(storeErr)})
-		report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "skip", Detail: "database unavailable"})
+		report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "skip", Detail: tr("doctor.detail.db_unavailable")})
 	} else {
 		defer store.Close()
 
@@ -110,11 +111,11 @@ func Doctor(arguments []string) error {
 		} else {
 			mode, _ := store.JournalMode(ctx)
 			status := "pass"
-			detail := fmt.Sprintf("%s · %d IOCs · journal_mode=%s", store.Path(), count, mode)
+			detail := tr("doctor.detail.db_summary", store.Path(), count, mode)
 
 			if mode != "wal" {
 				status = "warn"
-				detail = fmt.Sprintf(tr("doctor.detail.wal"), mode)
+				detail = tr("doctor.detail.wal", mode)
 			}
 
 			report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.database"), Status: status, Detail: detail})
@@ -123,17 +124,23 @@ func Doctor(arguments []string) error {
 		if result, err := store.IntegrityCheck(ctx); err != nil {
 			report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "fail", Detail: err.Error()})
 		} else if strings.EqualFold(result, "ok") {
-			report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "pass", Detail: result})
+			report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "pass", Detail: tr("doctor.detail.ok")})
 		} else {
 			report.Checks = append(report.Checks, doctorCheck{Name: tr("doctor.check.integrity"), Status: "fail", Detail: result})
 		}
 	}
 
 	report.Checks = append(report.Checks, doctorDisk(paths))
+
+	systemLocale := i18n.SystemLocale()
+	if systemLocale == "" {
+		systemLocale = tr("label.none")
+	}
+
 	report.Checks = append(report.Checks, doctorCheck{
 		Name:   tr("doctor.check.language"),
 		Status: "pass",
-		Detail: fmt.Sprintf("%s · locale=%s", Current().Lang, i18n.LocaleEnv()),
+		Detail: tr("doctor.detail.locale", Current().Lang, Current().Config.Language, systemLocale),
 	})
 	report.Checks = append(report.Checks, doctorProxy())
 	report.Checks = append(report.Checks, doctorAbuseCH())
@@ -184,11 +191,11 @@ func Doctor(arguments []string) error {
 	}
 
 	utilities.Println()
-	utilities.Printf("  %s\n", utilities.Dim(fmt.Sprintf(tr("doctor.summary"), report.Pass, report.Warn, report.Fail)))
+	utilities.Printf("  %s\n", utilities.Dim(tr("doctor.summary", report.Pass, report.Warn, report.Fail)))
 	utilities.Println()
 
 	if report.Fail > 0 {
-		return runtimeError(fmt.Errorf(tr("doctor.summary"), report.Pass, report.Warn, report.Fail))
+		return runtimeError(errors.New(tr("doctor.summary", report.Pass, report.Warn, report.Fail)))
 	}
 
 	return nil
@@ -212,7 +219,7 @@ func doctorPermissions(paths storage.Paths) []doctorCheck {
 			checks = append(checks, doctorCheck{
 				Name:   tr("doctor.check.permissions"),
 				Status: "warn",
-				Detail: fmt.Sprintf("%s: %s", target, strings.ReplaceAll(tr("doctor.detail.permissive"), "{mode}", fmt.Sprintf("0%o", mode))),
+				Detail: fmt.Sprintf("%s: %s", target, tr("doctor.detail.permissive", fmt.Sprintf("0%o", mode))),
 			})
 
 			continue
@@ -229,7 +236,7 @@ func doctorPermissions(paths storage.Paths) []doctorCheck {
 		checks = append(checks, doctorCheck{
 			Name:   tr("doctor.check.permissions"),
 			Status: "skip",
-			Detail: "no config or database file yet",
+			Detail: tr("doctor.detail.no_files"),
 		})
 	}
 
@@ -255,11 +262,11 @@ func doctorProxy() doctorCheck {
 	config := Current().Config
 
 	raw := strings.TrimSpace(config.Proxy)
-	source := "config"
+	source := tr("doctor.detail.proxy_source_config")
 
 	if raw == "" {
 		raw = firstEnv("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
-		source = "env"
+		source = tr("doctor.detail.proxy_source_env")
 	}
 
 	if raw == "" {
@@ -338,7 +345,7 @@ func doctorNetwork() doctorCheck {
 	}
 
 	if reachable == 0 {
-		return doctorCheck{Name: tr("doctor.check.network"), Status: "warn", Detail: fmt.Sprintf(tr("doctor.detail.unreachable"), probed)}
+		return doctorCheck{Name: tr("doctor.check.network"), Status: "warn", Detail: tr("doctor.detail.unreachable", probed)}
 	}
 
 	status := "pass"
@@ -346,7 +353,7 @@ func doctorNetwork() doctorCheck {
 		status = "warn"
 	}
 
-	return doctorCheck{Name: tr("doctor.check.network"), Status: status, Detail: fmt.Sprintf(tr("doctor.detail.reachable"), reachable, probed)}
+	return doctorCheck{Name: tr("doctor.check.network"), Status: status, Detail: tr("doctor.detail.reachable", reachable, probed)}
 }
 
 // doctorStatusLabel 把状态码映射为本地化标签。
@@ -358,6 +365,8 @@ func doctorStatusLabel(status string) string {
 		return tr("doctor.warn")
 	case "fail":
 		return tr("doctor.fail")
+	case "skip":
+		return tr("doctor.skip")
 	default:
 		return "—"
 	}

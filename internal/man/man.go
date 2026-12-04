@@ -9,6 +9,8 @@ import (
 	"embed"
 	"sort"
 	"strings"
+
+	"github.com/ctkqiang/warden/internal/i18n"
 )
 
 //go:embed pages/en/*.md pages/zh-CN/*.md
@@ -20,12 +22,22 @@ type Entry struct {
 	Summary string
 }
 
+// normalizeLang 把外部传入的语言标签归一化（如 "zh" / "zh_CN" -> "zh-CN"），
+// 未知标签回落英文。
+func normalizeLang(lang string) i18n.Lang {
+	if parsed, ok := i18n.Parse(lang); ok {
+		return parsed
+	}
+
+	return i18n.EN
+}
+
 // baseDir 把语言映射到嵌入目录；未知语言回落英文。
 //
 // 不带尾斜杠：fs.ReadDir 要求路径通过 fs.ValidPath，结尾的 "/" 会让它
 // 返回错误，表现为「man <page> 能读、man --list 却是空」这种诡异现象。
 func baseDir(lang string) string {
-	if lang == "zh-CN" {
+	if normalizeLang(lang) == i18n.ZH {
 		return "pages/zh-CN"
 	}
 
@@ -42,12 +54,14 @@ func Page(lang string, name string) (content string, ok bool, localized bool) {
 		return "", false, false
 	}
 
-	raw, err := pages.ReadFile(baseDir(lang) + "/" + name + ".md")
+	normalized := normalizeLang(lang)
+
+	raw, err := pages.ReadFile(baseDir(string(normalized)) + "/" + name + ".md")
 	if err == nil {
 		return strings.TrimSpace(string(raw)), true, true
 	}
 
-	if lang != "zh-CN" {
+	if normalized != i18n.ZH {
 		return "", false, false
 	}
 
@@ -61,9 +75,11 @@ func Page(lang string, name string) (content string, ok bool, localized bool) {
 
 // Pages 返回某语言的全部页面索引（按文件名排序）。
 func Pages(lang string) []Entry {
-	entries, err := pages.ReadDir(baseDir(lang))
+	normalized := normalizeLang(lang)
+
+	entries, err := pages.ReadDir(baseDir(string(normalized)))
 	if err != nil {
-		if lang == "zh-CN" {
+		if normalized == i18n.ZH {
 			return Pages("en")
 		}
 

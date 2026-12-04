@@ -1,7 +1,6 @@
 package functions
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
@@ -180,7 +179,7 @@ var helpGroups = []helpGroup{
 				SummaryKey: "cmd.man.summary",
 				Flags: []helpFlag{
 					{"--list", "flag.list"},
-					{"--lang en|zh-CN", "flag.lang"},
+					{"--lang auto|en|zh-CN", "flag.lang"},
 				},
 				Examples: []string{"warden man --list", "warden man serve --lang zh-CN"},
 			},
@@ -203,7 +202,7 @@ var helpGroups = []helpGroup{
 
 // globalFlags 是帮助里单独列出的全局选项（可在任何命令前后出现）。
 var globalFlags = []helpFlag{
-	{"--lang en|zh-CN", "flag.lang"},
+	{"--lang auto|en|zh-CN", "flag.lang"},
 	{"--json", "flag.json"},
 	{"--no-color", "flag.no_color"},
 	{"--config <path>", "flag.config"},
@@ -272,7 +271,7 @@ func HelpTopics() []string {
 // PrintOverview 输出分组总览。
 func PrintOverview() {
 	utilities.Printf("%s  %s <command> [options]\n", utilities.Bold(tr("help.line_usage")), constants.TOOL_NAME)
-	utilities.Printf("         %s\n", utilities.Dim(fmt.Sprintf(tr("help.line_hint"), constants.TOOL_NAME)))
+	utilities.Printf("         %s\n", utilities.Dim(tr("help.line_hint", constants.TOOL_NAME)))
 
 	for _, group := range helpGroups {
 		printGroup(group)
@@ -336,7 +335,7 @@ func printGroup(group helpGroup) {
 
 // printGlobalOptions 输出全局选项表。
 func printGlobalOptions() {
-	printSectionTitle(tr("label.options"), "global")
+	printSectionTitle(tr("label.options"), tr("label.global"))
 
 	width := 0
 

@@ -2,7 +2,7 @@ package functions
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"strings"
 	"time"
@@ -116,7 +116,7 @@ func Export(arguments []string) error {
 
 	records, err := store.List(context.Background(), filter)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	if len(records) == 0 {
@@ -139,7 +139,7 @@ func Export(arguments []string) error {
 	}
 
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.export_write", err)))
+		return runtimeError(errors.New(tr("err.export_write", err)))
 	}
 
 	elapsed := time.Since(started).Round(time.Millisecond)
@@ -155,11 +155,11 @@ func Export(arguments []string) error {
 	}
 
 	if err := os.WriteFile(out, payload, 0o600); err != nil {
-		return runtimeError(fmt.Errorf(tr("err.export_write", err)))
+		return runtimeError(errors.New(tr("err.export_write", err)))
 	}
 
 	utilities.Printf("%s %s\n", utilities.Green("✓"), tr("export.done", len(records), format, elapsed))
-	utilities.Printf("  %s\n", utilities.Dim(fmt.Sprintf(tr("export.to_file"), out)))
+	utilities.Printf("  %s\n", utilities.Dim(tr("export.to_file", out)))
 
 	return nil
 }

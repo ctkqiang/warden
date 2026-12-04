@@ -59,7 +59,7 @@ func Enrich(arguments []string) error {
 
 	report, err := service.Enrich(context.Background(), target, Current().Lang)
 	if err != nil {
-		return usageError(fmt.Sprintf(tr("err.invalid_indicator"), target))
+		return usageError(tr("err.invalid_indicator", target))
 	}
 
 	if provider != "" {
@@ -86,8 +86,8 @@ func Enrich(arguments []string) error {
 
 	utilities.Table([]utilities.Column[model.ProviderResult]{
 		{Header: tr("label.provider"), Value: func(result model.ProviderResult) string { return result.Name }, Color: utilities.Cyan},
-		{Header: tr("label.status"), Value: func(result model.ProviderResult) string { return string(result.Status) }, Color: func(value string) string {
-			return utilities.StatusPaint(value, value)
+		{Header: tr("label.status"), Value: func(result model.ProviderResult) string { return providerStatusLabel(result.Status) }, Color: func(value string) string {
+			return paintStatus(value)
 		}},
 		{Header: tr("label.duration"), Value: func(result model.ProviderResult) string { return fmt.Sprintf("%dms", result.TookMS) }, AlignRight: true},
 	}, report.Providers)

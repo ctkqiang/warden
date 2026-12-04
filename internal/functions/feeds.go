@@ -2,6 +2,7 @@ package functions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -60,12 +61,12 @@ func Feeds(arguments []string) error {
 
 	states, err := manager.FeedStates(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	lastSync, err := store.LastSyncRun(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	report := feedsReport{Feeds: states, Count: len(states), LastSync: lastSync}
@@ -74,7 +75,7 @@ func Feeds(arguments []string) error {
 		return outputJSON(report)
 	}
 
-	utilities.Heading(tr("feeds.title"), fmt.Sprintf("%d · %s", len(states), config.Region))
+	utilities.Heading(tr("feeds.title"), fmt.Sprintf("%d · %s", len(states), regionLabel(config.Region)))
 
 	rows := make([]model.FeedState, len(states))
 	copy(rows, states)
@@ -139,13 +140,13 @@ func Feeds(arguments []string) error {
 	utilities.Println()
 
 	if unconfigured > 0 {
-		utilities.Println(utilities.Yellow("· ") + fmt.Sprintf(tr("feeds.key"), config.Path))
+		utilities.Println(utilities.Yellow("· ") + tr("feeds.key", config.Path))
 	}
 
-	utilities.Println(utilities.Dim(fmt.Sprintf(tr("feeds.hint"), config.Path)))
+	utilities.Println(utilities.Dim(tr("feeds.hint", config.Path)))
 
 	if lastSync != nil {
-		utilities.Println(utilities.Dim(fmt.Sprintf(tr("stats.last_sync")+" %s · %s", formatTimestamp(lastSync.FinishedAt), lastSync.Mode)))
+		utilities.Println(utilities.Dim(fmt.Sprintf("%s %s · %s", tr("stats.last_sync"), formatTimestamp(lastSync.FinishedAt), syncModeLabel(lastSync.Mode))))
 	}
 
 	utilities.Println()

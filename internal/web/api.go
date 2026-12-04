@@ -13,6 +13,7 @@ import (
 	"github.com/ctkqiang/warden/internal/constants"
 	"github.com/ctkqiang/warden/internal/db"
 	"github.com/ctkqiang/warden/internal/exporter"
+	"github.com/ctkqiang/warden/internal/i18n"
 	"github.com/ctkqiang/warden/internal/model"
 	"github.com/ctkqiang/warden/internal/version"
 )
@@ -281,8 +282,10 @@ func (s *Server) handleEnrich(writer http.ResponseWriter, request *http.Request)
 // handleConfig 返回脱敏后的运行配置（绝不包含任何密钥）。
 func (s *Server) handleConfig(writer http.ResponseWriter, request *http.Request) {
 	s.writeJSON(writer, http.StatusOK, map[string]any{
-		"language":      string(s.requestLang(request)),
-		"region":        s.config.Region,
+		"language":            string(s.requestLang(request)),
+		"configured_language": s.config.Language,
+		"system_locale":       i18n.SystemLocale(),
+		"region":              s.config.Region,
 		"listen":        s.config.Listen,
 		"database":      s.store.Path(),
 		"sync_interval": s.config.SyncInterval,

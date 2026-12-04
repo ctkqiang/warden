@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -25,7 +26,7 @@ func openStore() (*db.Store, error) {
 
 	store, err := db.Open(path)
 	if err != nil {
-		return nil, runtimeError(fmt.Errorf(tr("err.db_open", path, err)))
+		return nil, runtimeError(errors.New(tr("err.db_open", path, err)))
 	}
 
 	return store, nil
@@ -97,7 +98,7 @@ func dbInfo(ctx context.Context, store *db.Store) error {
 
 	total, err := store.Count(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	report.IOCCount = total
@@ -109,14 +110,14 @@ func dbInfo(ctx context.Context, store *db.Store) error {
 
 	states, err := store.LoadFeedStates(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	report.FeedCount = len(states)
 
 	lastSync, err := store.LastSyncRun(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	report.LastSync = lastSync
@@ -150,7 +151,7 @@ func dbInfo(ctx context.Context, store *db.Store) error {
 
 	if report.Empty {
 		utilities.Println()
-		utilities.Println(utilities.Yellow("· ") + fmt.Sprintf(tr("db.empty.hint"), constants.TOOL_NAME))
+		utilities.Println(utilities.Yellow("· ") + tr("db.empty.hint", constants.TOOL_NAME))
 	}
 
 	utilities.Println()
@@ -162,7 +163,7 @@ func dbInfo(ctx context.Context, store *db.Store) error {
 func dbIntegrity(ctx context.Context, store *db.Store) error {
 	result, err := store.IntegrityCheck(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	ok := strings.EqualFold(result, "ok")
@@ -180,7 +181,7 @@ func dbIntegrity(ctx context.Context, store *db.Store) error {
 		return nil
 	}
 
-	return runtimeError(fmt.Errorf(tr("db.integrity.fail", result)))
+	return runtimeError(errors.New(tr("db.integrity.fail", result)))
 }
 
 // dbVacuum 重建库文件并报告回收空间。
@@ -189,7 +190,7 @@ func dbVacuum(ctx context.Context, store *db.Store) error {
 
 	reclaimed, err := store.Vacuum(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	elapsed := time.Since(started)
@@ -211,7 +212,7 @@ func dbOptimize(ctx context.Context, store *db.Store) error {
 	started := time.Now()
 
 	if err := store.Optimize(ctx); err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	elapsed := time.Since(started)
@@ -280,7 +281,7 @@ func dbPrune(ctx context.Context, store *db.Store, arguments []string) error {
 
 	deleted, err := store.PruneOlderThan(ctx, cutoff)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	if Current().JSON {
@@ -326,7 +327,7 @@ func dbBackup(ctx context.Context, store *db.Store, arguments []string) error {
 
 	size, err := store.Backup(ctx, destination)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	if Current().JSON {
@@ -368,7 +369,7 @@ func dbReset(ctx context.Context, store *db.Store, arguments []string) error {
 
 	removed, err := store.Reset(ctx)
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+		return runtimeError(errors.New(tr("err.db_query", err)))
 	}
 
 	if Current().JSON {
@@ -386,7 +387,7 @@ func dbReset(ctx context.Context, store *db.Store, arguments []string) error {
 func outputJSON(payload any) error {
 	encoded, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		return runtimeError(fmt.Errorf(tr("err.json_encode", err)))
+		return runtimeError(errors.New(tr("err.json_encode", err)))
 	}
 
 	utilities.Println(string(encoded))

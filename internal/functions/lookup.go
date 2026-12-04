@@ -3,6 +3,7 @@ package functions
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -88,14 +89,14 @@ func Lookup(arguments []string) error {
 		}
 
 		if err := scanner.Err(); err != nil {
-			return runtimeError(fmt.Errorf(tr("err.io", err)))
+			return runtimeError(errors.New(tr("err.io", err)))
 		}
 	}
 
 	if filePath != "" {
 		payload, err := os.ReadFile(filePath)
 		if err != nil {
-			return runtimeError(fmt.Errorf(tr("err.io", err)))
+			return runtimeError(errors.New(tr("err.io", err)))
 		}
 
 		for _, line := range strings.Split(string(payload), "\n") {
@@ -129,7 +130,7 @@ func Lookup(arguments []string) error {
 
 		verdict, err := service.Lookup(ctx, input)
 		if err != nil {
-			return runtimeError(fmt.Errorf(tr("err.db_query", err)))
+			return runtimeError(errors.New(tr("err.db_query", err)))
 		}
 
 		if verdict.Multi {
@@ -197,7 +198,7 @@ func Lookup(arguments []string) error {
 
 // printVerdicts 输出人类可读的研判结果。
 func printVerdicts(outcome lookupOutcome) {
-	utilities.Heading(tr("lookup.title"), fmt.Sprintf(tr("lookup.summary"), outcome.Exact, outcome.Pattern, outcome.Unknown))
+	utilities.Heading(tr("lookup.title"), tr("lookup.summary", outcome.Exact, outcome.Pattern, outcome.Unknown))
 
 	for index, verdict := range outcome.Verdicts {
 		if index > 0 {
@@ -250,7 +251,7 @@ func printVerdicts(outcome lookupOutcome) {
 
 			rows := verdict.Patterns
 			utilities.Table([]utilities.Column[model.PatternHit]{
-				{Header: tr("label.type"), Value: func(hit model.PatternHit) string { return hit.Kind }, Color: utilities.Yellow},
+				{Header: tr("label.type"), Value: func(hit model.PatternHit) string { return patternTitle(model.PatternKind(hit.Kind)) }, Color: utilities.Yellow},
 				{Header: tr("label.value"), Value: func(hit model.PatternHit) string { return hit.Value }},
 				{Header: tr("label.count"), Value: func(hit model.PatternHit) string { return fmt.Sprintf("%d", hit.Count) }, AlignRight: true},
 				{Header: tr("label.score"), Value: func(hit model.PatternHit) string { return fmt.Sprintf("%d", hit.Score) }, AlignRight: true},
@@ -287,7 +288,7 @@ func enrichVerdicts(ctx context.Context, verdicts []model.Verdict) error {
 
 		report, err := service.Enrich(ctx, verdict.Normalized, Current().Lang)
 		if err != nil {
-			utilities.Printf("  %s %s\n", utilities.Yellow("·"), fmt.Sprintf(tr("web.err.enrich_failed"), err))
+			utilities.Printf("  %s %s\n", utilities.Yellow("·"), tr("err.enrich_failed", err))
 
 			continue
 		}
@@ -297,7 +298,7 @@ func enrichVerdicts(ctx context.Context, verdicts []model.Verdict) error {
 		rows := report.Providers
 		utilities.Table([]utilities.Column[model.ProviderResult]{
 			{Header: tr("label.provider"), Value: func(result model.ProviderResult) string { return result.Name }, Color: utilities.Cyan},
-			{Header: tr("label.status"), Value: func(result model.ProviderResult) string { return string(result.Status) }},
+			{Header: tr("label.status"), Value: func(result model.ProviderResult) string { return providerStatusLabel(result.Status) }},
 			{Header: tr("label.duration"), Value: func(result model.ProviderResult) string { return fmt.Sprintf("%dms", result.TookMS) }, AlignRight: true},
 		}, rows)
 	}

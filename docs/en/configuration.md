@@ -24,8 +24,10 @@ warden config show     # print redacted YAML
 ## Full reference
 
 ```yaml
-# Output/UI language: auto | en | zh-CN. "auto" follows WARDEN_LANG and the
-# LC_ALL / LC_MESSAGES / LANG locale, then falls back to English.
+# Output/UI language: auto | en | zh | zh-CN. "auto" follows WARDEN_LANG,
+# LC_ALL / LC_MESSAGES / LANG / LANGUAGE, and the OS user locale (Windows
+# GetUserDefaultLocaleName, macOS AppleLanguages/AppleLocale, Linux locale.conf),
+# then falls back to English.
 language: auto
 
 # Web dashboard + REST API listen address. Non-loopback requires a token.

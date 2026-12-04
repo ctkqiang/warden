@@ -106,9 +106,13 @@ func TestConfigLifecycle(t *testing.T) {
 	}
 }
 
-// TestLanguageSwitch 验证 --lang 会切换 CLI 文案。
+// TestLanguageSwitch 验证 --lang、系统区域自动检测与非法语言报错。
 func TestLanguageSwitch(t *testing.T) {
-	t.Setenv("WARDEN_HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("WARDEN_HOME", home)
+	t.Setenv("WARDEN_LANG", "")
+	t.Setenv("LC_ALL", "en_US.UTF-8")
+	t.Setenv("LANG", "en_US.UTF-8")
 
 	buffer, restore := utilities.CaptureOutput()
 	defer restore()
@@ -119,6 +123,40 @@ func TestLanguageSwitch(t *testing.T) {
 
 	if !strings.Contains(buffer.String(), "查询与研判") {
 		t.Errorf("zh-CN help missing Chinese group title:\n%s", buffer.String())
+	}
+
+	// 简写 --lang zh 也应生效。
+	buffer.Reset()
+
+	if code := app.Execute([]string{"--lang", "zh", "help"}); code != 0 {
+		t.Fatalf("--lang zh exit code = %d", code)
+	}
+
+	if !strings.Contains(buffer.String(), "查询与研判") {
+		t.Errorf("--lang zh help missing Chinese group title:\n%s", buffer.String())
+	}
+
+	// 系统区域为 zh_CN 时，默认 auto 自动切换中文。
+	t.Setenv("LC_ALL", "zh_CN.UTF-8")
+	buffer.Reset()
+
+	if code := app.Execute([]string{"help"}); code != 0 {
+		t.Fatalf("auto zh help exit code = %d", code)
+	}
+
+	if !strings.Contains(buffer.String(), "查询与研判") {
+		t.Errorf("auto zh help missing Chinese group title:\n%s", buffer.String())
+	}
+
+	// 非法 --lang 必须返回用法错误码 2，且中文报错参数顺序正确。
+	buffer.Reset()
+
+	if code := app.Execute([]string{"--lang", "klingon", "help"}); code != 2 {
+		t.Fatalf("invalid --lang exit code = %d, want 2", code)
+	}
+
+	if !strings.Contains(buffer.String(), `--lang 的取值 "klingon" 无效`) {
+		t.Errorf("invalid --lang error message = %q", buffer.String())
 	}
 }
 

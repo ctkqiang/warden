@@ -26,7 +26,7 @@
         </div>
       </div>
 
-      <nav class="nav" aria-label="Primary">
+      <nav class="nav" aria-label="Primary" data-i18n-aria-label="a11y.primaryNav">
         <a class="nav-link" href="#/dashboard" data-view="dashboard">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z"/></svg>
           <span data-i18n="nav.dashboard">Dashboard</span>
@@ -50,7 +50,7 @@
       </nav>
 
       <div class="sidebar-foot">
-        <div class="region-badge" title="Feed delivery region">
+        <div class="region-badge" title="Feed delivery region" data-i18n-title="app.regionTitle">
           <span class="status-dot" id="region-dot"></span>
           <span id="region-label">Global</span>
         </div>
@@ -64,7 +64,7 @@
 
     <div class="main">
       <header class="topbar">
-        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle navigation" data-i18n-aria-label="a11y.toggleNav" aria-expanded="false" aria-controls="sidebar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
         </button>
 
@@ -76,7 +76,8 @@
             <span class="health-text" id="health-text">—</span>
           </span>
 
-          <div class="lang-switch" role="group" aria-label="Language / 语言">
+          <div class="lang-switch" role="group" aria-label="Language / 语言" data-i18n-aria-label="lang.switchLabel">
+            <button class="lang-btn" type="button" data-lang="auto" data-i18n="lang.auto" data-i18n-title="lang.autoHint" title="Follow system locale">Auto</button>
             <button class="lang-btn" type="button" data-lang="en">EN</button>
             <button class="lang-btn" type="button" data-lang="zh-CN">中文</button>
           </div>
@@ -93,7 +94,7 @@
     <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <div class="drawer-head">
         <h2 id="drawer-title" data-i18n="feeds.details">Feed details</h2>
-        <button class="icon-btn" id="drawer-close" type="button" aria-label="Close">
+        <button class="icon-btn" id="drawer-close" type="button" aria-label="Close" data-i18n-aria-label="common.close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 5.3L5.3 6.7 10.6 12l-5.3 5.3 1.4 1.4L12 13.4l5.3 5.3 1.4-1.4L13.4 12l5.3-5.3-1.4-1.4L12 10.6 6.7 5.3z"/></svg>
         </button>
       </div>
@@ -104,7 +105,7 @@
   <dialog class="shortcuts" id="shortcuts">
     <div class="shortcuts-head">
       <h2 data-i18n="about.shortcuts">Keyboard shortcuts</h2>
-      <button class="icon-btn" id="shortcuts-close" type="button" aria-label="Close">
+      <button class="icon-btn" id="shortcuts-close" type="button" aria-label="Close" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 5.3L5.3 6.7 10.6 12l-5.3 5.3 1.4 1.4L12 13.4l5.3 5.3 1.4-1.4L13.4 12l5.3-5.3-1.4-1.4L12 10.6 6.7 5.3z"/></svg>
       </button>
     </div>

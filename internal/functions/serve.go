@@ -91,7 +91,7 @@ func Serve(arguments []string) error {
 	// 这不是「多一步配置」，而是防止一次 `--listen 0.0.0.0` 把本地情报库
 	// 和可触发的同步接口暴露到整个内网。
 	if !isLoopbackAddress(listen) && !config.HasToken() && !insecureBind {
-		return runtimeError(fmt.Errorf(tr("err.insecure_bind", listen)))
+		return runtimeError(errors.New(tr("err.insecure_bind", listen)))
 	}
 
 	store, err := openStore()
@@ -136,7 +136,7 @@ func Serve(arguments []string) error {
 		{Key: tr("label.dashboard"), Value: dashboard},
 		{Key: "API", Value: dashboard + "/api"},
 		{Key: tr("label.database"), Value: store.Path()},
-		{Key: tr("label.region"), Value: config.Region},
+		{Key: tr("label.region"), Value: regionLabel(config.Region)},
 		{Key: tr("label.sync_interval"), Value: config.SyncInterval},
 		{Key: tr("label.auth"), Value: authStatus},
 	})
@@ -161,7 +161,7 @@ func Serve(arguments []string) error {
 				time.Sleep(300 * time.Millisecond)
 
 				if err := launchBrowser(dashboard); err != nil {
-					utilities.Printf("%s %s\n", utilities.Yellow("·"), fmt.Sprintf(tr("serve.open_fail"), err))
+					utilities.Printf("%s %s\n", utilities.Yellow("·"), tr("serve.open_fail", err))
 				}
 			}()
 		}

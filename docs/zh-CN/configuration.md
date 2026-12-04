@@ -23,8 +23,10 @@ warden config show     # 打印脱敏后的 YAML
 ## 完整配置
 
 ```yaml
-# 输出/界面语言：auto | en | zh-CN。auto 依次看 WARDEN_LANG、LC_ALL/LC_MESSAGES/LANG，
-# 最后回落英文。
+# 输出/界面语言：auto | en | zh | zh-CN。auto 依次读取 WARDEN_LANG、
+# LC_ALL/LC_MESSAGES/LANG/LANGUAGE 以及操作系统用户区域（Windows
+# GetUserDefaultLocaleName、macOS AppleLanguages/AppleLocale、Linux locale.conf），
+# 无法识别时回落英文。
 language: auto
 
 # 控制台 + REST API 监听地址。非回环地址必须有令牌。
